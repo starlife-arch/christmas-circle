@@ -43,7 +43,7 @@ exports.handler = async event => {
   try {
     const body = JSON.parse(event.body || "{}");
     const isAdminAction = ["settings", "request_info", "appeal_decision", "admin_message", "admin_list_messages", "admin_account_event"].includes(body.action);
-    const { admin } = configureServices();
+    const { admin, cloudinary } = configureServices();
     let user;
     if (body.action === "account_created") {
       const header = event.headers.authorization || event.headers.Authorization || "";
@@ -110,7 +110,7 @@ exports.handler = async event => {
         id: "field_" + index,
         label: clean(field?.label, 120),
         required: field?.required === true,
-        type: ["text", "textarea"].includes(field?.type) ? field.type : "text"
+        type: ["text", "textarea", "file"].includes(field?.type) ? field.type : "text", mediaType: field?.mediaType === "video" ? "video" : "image"
       })).filter(field => field.label) : [];
       if (!message || !fields.length) return response(400, { error: "Provide an explanation and at least one requested detail." }, origin);
       await ref.update({
@@ -130,18 +130,38 @@ exports.handler = async event => {
       if (!request || data.status !== "more_information_required" || request.response) return response(409, { error: "There is no open information request for this application." }, origin);
       const cleanAnswers = {};
       for (const field of (request.fields || [])) {
+        if (field.type === "file") continue;
         const answer = clean(answers[field.id], 2000);
         if (field.required && !answer) return response(400, { error: "Please complete: " + field.label }, origin);
         cleanAnswers[field.id] = answer;
       }
+      const media = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
+      const verifiedMedia = [];
+      for (const item of media) {
+        if (!item || typeof item.publicId !== "string" || !["image", "video"].includes(item.resourceType) || !item.publicId.startsWith("christmas-circle/" + applicantUid + "/")) {
+          return response(400, { error: "An uploaded file does not belong to this account." }, origin);
+        }
+        const asset = await cloudinary.api.resource(item.publicId, { resource_type: item.resourceType, type: "authenticated" });
+        const maxBytes = item.resourceType === "video" ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+        const formats = item.resourceType === "video" ? ["mp4", "mov", "webm"] : ["jpg", "jpeg", "png", "webp"];
+        if (asset.public_id !== item.publicId || asset.resource_type !== item.resourceType || asset.bytes > maxBytes || !formats.includes(String(asset.format).toLowerCase())) {
+          return response(400, { error: "An uploaded file failed security validation." }, origin);
+        }
+        verifiedMedia.push({ publicId: asset.public_id, resourceType: item.resourceType, format: asset.format, bytes: asset.bytes, purpose: "additional-info" });
+      }
+      for (const field of (request.fields || []).filter(field => field.type === "file" && field.required)) {
+        if (!verifiedMedia.some(item => item.resourceType === field.mediaType)) return response(400, { error: "Please upload the requested " + field.mediaType + " for: " + field.label }, origin);
+      }
       const message = "The requested additional information has been submitted.";
-      await ref.update({
+      const updates = {
         status: "information_received",
-        "requestedInfo.response": { answers: cleanAnswers, submittedAt: admin.firestore.FieldValue.serverTimestamp() },
+        "requestedInfo.response": { answers: cleanAnswers, media: verifiedMedia, submittedAt: admin.firestore.FieldValue.serverTimestamp() },
         latestUpdate: message,
         timeline: admin.firestore.FieldValue.arrayUnion({ title: "Additional information received", message, dateLabel: new Date().toISOString() }),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
+      };
+      if (verifiedMedia.length) updates.media = admin.firestore.FieldValue.arrayUnion(...verifiedMedia);
+      await ref.update(updates);
       await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "Additional information submitted", "An applicant has submitted the requested information. Sign in to the private administrator area to review it.");
       return response(200, { success: true }, origin);
     }
