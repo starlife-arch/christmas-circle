@@ -4,7 +4,7 @@ import { firebaseConfig } from "./firebase-config.js";
 const $ = id => document.getElementById(id);
 const safe = value => String(value ?? "").replace(/[&<>"\x27]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "\x27":"&#39;" }[char]));
 const labels = { submitted:"Submitted", under_review:"Under review", more_information_required:"More information required", information_received:"Information received", shortlisted:"Shortlisted", selected:"Selected", not_selected:"Not selected", appeal_submitted:"Appeal submitted", appeal_accepted:"Appeal accepted", appeal_declined:"Appeal declined" };
-const statuses = Object.keys(labels).filter(status=>status!=="more_information_required");
+const statuses = Object.keys(labels);
 let auth, activeUser = null;
 const message = (id, text, error=false) => { const el=$(id); el.textContent=text; el.classList.toggle("error",error); };
 try { auth = getAuth(initializeApp(firebaseConfig)); } catch (error) { message("admin-login-message","Administrator sign-in is unavailable.",true); $("admin-login-form").querySelector("button").disabled = true; }
@@ -54,6 +54,11 @@ async function loadApplications(){message("admin-message","Loading applications�
 $("admin-login-form").addEventListener("submit",async event=>{event.preventDefault();if(!auth)return;const button=event.currentTarget.querySelector("button");button.disabled=true;try{await signInWithEmailAndPassword(auth,$("admin-email").value.trim(),$("admin-password").value);}catch(error){message("admin-login-message",error.code==="auth/too-many-requests"?"Too many attempts. Please wait and try again.":"Sign-in failed. Check your details or administrator access.",true);}finally{button.disabled=false;}});
 if (auth) onAuthStateChanged(auth,async user=>{$("admin-login").hidden=!!user;$("admin-dashboard").hidden=!user;activeUser=user;if(!user)return;try{const token=await user.getIdTokenResult(true);if(token.claims.admin!==true){await signOut(auth);message("admin-login-message","This account is not authorised for administrator access.",true);return;}$("admin-user").textContent=user.email||"Authorised administrator";await loadApplications();}catch(error){await signOut(auth);message("admin-login-message","Administrator access could not be verified.",true);}});
 $("admin-refresh").addEventListener("click",loadApplications);
+$("admin-list").addEventListener("change",event=>{
+ const select=event.target.closest('.admin-update-form select[name="status"]');if(!select)return;
+ const card=select.closest(".admin-application"),requestForm=card.querySelector(".request-info-form");
+ if(requestForm){requestForm.hidden=select.value!=="more_information_required";if(!requestForm.hidden)requestForm.scrollIntoView({behavior:"smooth",block:"center"});}
+});
 $("chat-toggle")?.addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;try{const enabled=button.dataset.enabled!=="true";await communications("settings",{chatEnabled:enabled});await loadSettings();}catch(error){message("admin-message",error.message,true);}finally{button.disabled=false;}});
 $("admin-signout").addEventListener("click",()=>signOut(auth));
 $("admin-list").addEventListener("click",async event=>{const button=event.target.closest("[data-media-id]");if(!button)return;button.disabled=true;try{const data=await api("media",{id:button.dataset.mediaId,index:Number(button.dataset.mediaIndex)});const card=button.closest(".admin-application"),preview=card.querySelector(".private-preview"),isVideo=button.textContent.includes("video"),node=document.createElement(isVideo?"video":"img");node.src=data.url;if(isVideo){node.controls=true;node.preload="metadata";}else{node.alt="Private applicant upload";node.loading="lazy";}const wrap=document.createElement("div");wrap.className="private-media-item";wrap.appendChild(node);const expiry=document.createElement("small");expiry.textContent="Temporary private link · expires in five minutes";wrap.appendChild(expiry);preview.appendChild(wrap);}catch(error){message("admin-message",error.message,true);}finally{button.disabled=false;}});
@@ -61,8 +66,16 @@ $("admin-list").addEventListener("submit",async event=>{
  const form=event.target.closest("form");if(!form)return;event.preventDefault();
  const card=form.closest(".admin-application"),button=form.querySelector("button"),note=form.querySelector(".auth-message");button.disabled=true;note.textContent="Saving…";
  try{
-  if(form.matches(".admin-update-form")){await api("update",{id:card.dataset.appId,status:form.elements.status.value,message:form.elements.message.value});}
-  else if(form.matches(".request-info-form")){const fields=form.elements.fields.value.split("\n").map(value=>value.trim()).filter(Boolean).map((line)=>{const match=line.match(/^(Photo|Video):\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});}
+  if(form.matches(".admin-update-form")){
+   const status=form.elements.status.value;
+   if(status==="more_information_required"){
+    const requestForm=card.querySelector(".request-info-form");
+    if(!requestForm||!requestForm.elements.fields.value.trim()||!requestForm.elements.message.value.trim())throw new Error("Complete the additional-information request form that appeared below.");
+    const fields=requestForm.elements.fields.value.split("\n").map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});
+    await communications("request_info",{id:card.dataset.appId,message:requestForm.elements.message.value,fields});
+   }else{await api("update",{id:card.dataset.appId,status,message:form.elements.message.value});}
+  }
+  else if(form.matches(".request-info-form")){const fields=form.elements.fields.value.split("\n").map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});}
   else if(form.matches(".appeal-decision-form")){await communications("appeal_decision",{id:card.dataset.appId,decision:form.elements.decision.value,message:form.elements.message.value});}
   else if(form.matches(".admin-message-form")){await communications("admin_message",{id:card.dataset.appId,message:form.elements.message.value});}
   form.reset();note.textContent="Saved successfully.";await loadApplications();
