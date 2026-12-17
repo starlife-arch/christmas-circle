@@ -57,7 +57,7 @@ authForm.addEventListener("submit",async event=>{
    const credential=await createUserWithEmailAndPassword(auth,email,password);
    await sendEmailVerification(credential.user);
    try {
-    const token = await credential.user.getIdToken(true);
+    const token = await credential.user.getIdToken();
     await fetch("/.netlify/functions/communications", { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+token}, body:JSON.stringify({action:"account_created"}) });
    } catch (notificationError) { console.warn("Account notification could not be sent."); }
    message("auth-message","Account created. A verification link has been sent to your email. Please verify it before applying.");
@@ -83,7 +83,7 @@ document.getElementById("resend-verification").addEventListener("click",async()=
 function safeText(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
 const labels={draft:"Draft",submitted:"Submitted",under_review:"Under review",more_information_required:"More information required",information_received:"Information received",shortlisted:"Shortlisted",selected:"Selected",not_selected:"Not selected",appeal_submitted:"Appeal submitted",appeal_accepted:"Appeal accepted",appeal_declined:"Appeal declined"};
 async function communication(user, action, values={}) {
- const token=await user.getIdToken(true);
+ const token=await user.getIdToken();
  const response=await fetch("/.netlify/functions/communications",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({action,...values})});
  const data=await response.json();
  if(!response.ok)throw new Error(data.error||"This request could not be completed.");
@@ -119,7 +119,7 @@ async function loadMessages(user, card){
  }catch(error){thread.textContent=error.message;}
 }
 async function uploadRequestedFile(file,user,fieldId){
- const token=await user.getIdToken(true),resourceType=file.type.startsWith("video/")?"video":"image";
+ const token=await user.getIdToken(),resourceType=file.type.startsWith("video/")?"video":"image";
  const signatureResponse=await fetch("/.netlify/functions/create-upload-signature",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({resourceType,purpose:"additional-info"})});
  const signed=await signatureResponse.json();if(!signatureResponse.ok)throw new Error(signed.error||"A secure upload could not be prepared.");
  if(file.size>signed.maxBytes)throw new Error(file.name+" is larger than the allowed file size.");
