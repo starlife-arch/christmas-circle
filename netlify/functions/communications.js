@@ -1,26 +1,9 @@
 const { configureServices, response, allowedOrigin, requireApplicant, requireAdmin, methodGuard } = require("./utils");
 
+const { sendBrandedEmail } = require("./email-template");
 const clean = (value, max = 2000) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const emailEnabled = () => !!(process.env.BREVO_API_KEY && process.env.EMAIL_FROM_ADDRESS);
-async function notify(to, subject, text) {
-  if (!emailEnabled() || !to) return false;
-  try {
-    const result = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: { "accept": "application/json", "api-key": process.env.BREVO_API_KEY, "content-type": "application/json" },
-      body: JSON.stringify({
-        sender: { name: process.env.EMAIL_FROM_NAME || "The Christmas Circle", email: process.env.EMAIL_FROM_ADDRESS },
-        to: [{ email: to }],
-        subject,
-        textContent: text
-      })
-    });
-    if (!result.ok) console.error("Notification email failed:", result.status);
-    return result.ok;
-  } catch (error) {
-    console.error("Notification email error:", error.message);
-    return false;
-  }
+async function notify(to, subject, message, buttonUrl = "https://christmas-circle.netlify.app/#account") {
+  return sendBrandedEmail(to, subject, { title: subject, message, buttonUrl, buttonLabel: "View secure account" });
 }
 async function getApplication(db, uid) {
   const ref = db.collection("applications").doc(uid);
@@ -67,7 +50,7 @@ exports.handler = async event => {
       });
       if (shouldNotify) {
         const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "";
-        await notify(adminEmail, "New Christmas Circle account", "A new account has been created. Sign in to the private administrator area to review account activity. No applicant information is included in this email.");
+        await notify(adminEmail, "New Christmas Circle account", "A new account has been created. Sign in to the private administrator area to review account activity. No applicant information is included in this email.", "https://christmas-circle.netlify.app/admin.html");
       }
       return response(200, { success: true }, origin);
     }
@@ -109,7 +92,7 @@ exports.handler = async event => {
       });
       const destination = fromAdmin ? applicantAddress : (process.env.ADMIN_NOTIFICATION_EMAIL || "");
       await notify(destination, fromAdmin ? "A reply is waiting in your Christmas Circle account" : "New message from a Christmas Circle applicant",
-        fromAdmin ? "The campaign administrator has replied. Sign in to your applicant account to read the message." : "A user has sent a message. Sign in to the private administrator area to reply.");
+        fromAdmin ? "The campaign administrator has replied. Sign in to your applicant account to read the message." : "A user has sent a message. Sign in to the private administrator area to reply.", fromAdmin ? "https://christmas-circle.netlify.app/#account" : "https://christmas-circle.netlify.app/admin.html");
       return response(201, { success: true }, origin);
     }
 
@@ -138,13 +121,16 @@ exports.handler = async event => {
       const request = data.requestedInfo;
       if (!request || data.status !== "more_information_required" || request.response) return response(409, { error: "There is no open information request for this application." }, origin);
       const cleanAnswers = {};
+      const answerLabels = {};
       for (const field of (request.fields || [])) {
         if (field.type === "file") continue;
         const answer = clean(answers[field.id], 2000);
         if (field.required && !answer) return response(400, { error: "Please complete: " + field.label }, origin);
         cleanAnswers[field.id] = answer;
+        answerLabels[field.id] = field.label;
       }
-      const media = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
+      const media = Array.isArray(body.media) ? body.media : [];
+      if (media.length > 10) return response(400, { error: "Please upload no more than 10 additional files per request." }, origin);
       const verifiedMedia = [];
       for (const item of media) {
         const requestedField = (request.fields || []).find(field => field.id === clean(item?.fieldId, 80) && field.type === "file");
@@ -165,14 +151,14 @@ exports.handler = async event => {
       const message = "The requested additional information has been submitted.";
       const updates = {
         status: "information_received",
-        "requestedInfo.response": { answers: cleanAnswers, media: verifiedMedia, submittedAt: admin.firestore.FieldValue.serverTimestamp() },
+        "requestedInfo.response": { answers: cleanAnswers, answerLabels, media: verifiedMedia, submittedAt: admin.firestore.FieldValue.serverTimestamp() },
         latestUpdate: message,
         timeline: admin.firestore.FieldValue.arrayUnion({ title: "Additional information received", message, dateLabel: new Date().toISOString() }),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       };
       if (verifiedMedia.length) updates.media = admin.firestore.FieldValue.arrayUnion(...verifiedMedia);
       await ref.update(updates);
-      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "Additional information submitted", "An applicant has submitted the requested information. Sign in to the private administrator area to review it.");
+      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "Additional information submitted", "An applicant has submitted the requested information. Sign in to the private administrator area to review it.", "https://christmas-circle.netlify.app/admin.html");
       return response(200, { success: true }, origin);
     }
 
@@ -194,7 +180,7 @@ exports.handler = async event => {
         submitted = true;
       });
       if (!submitted) return response(409, { error: "An appeal is available only once after a not-selected decision." }, origin);
-      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "A Christmas Circle appeal was submitted", "An applicant has submitted their one permitted appeal. Sign in to the private administrator area to review it.");
+      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "A Christmas Circle appeal was submitted", "An applicant has submitted their one permitted appeal. Sign in to the private administrator area to review it.", "https://christmas-circle.netlify.app/admin.html");
       return response(201, { success: true }, origin);
     }
 
