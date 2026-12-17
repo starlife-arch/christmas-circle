@@ -9,6 +9,9 @@ exports.handler = async event => {
     const body = JSON.parse(event.body || "{}");
     const resourceType = body.resourceType === "video" ? "video" : "image";
     const isRequiredPhoto = body.purpose === "required-photo";
+    if (!["required-photo", "optional"].includes(body.purpose)) {
+      return response(400, { error: "Unsupported upload purpose." }, origin);
+    }
     if (body.resourceType && !["image", "video"].includes(body.resourceType)) {
       return response(400, { error: "Unsupported media type." }, origin);
     }
@@ -29,6 +32,7 @@ exports.handler = async event => {
       apiKey: process.env.CLOUDINARY_API_KEY,
       cloudName: process.env.CLOUDINARY_CLOUD_NAME,
       resourceType,
+      allowedFormats: resourceType === "video" ? ["mp4", "mov", "webm"] : ["jpg", "jpeg", "png", "webp"],
       maxBytes
     }, origin);
   } catch (error) {
