@@ -1,0 +1,102 @@
+const crypto = require("crypto");
+const { configureServices, response, allowedOrigin, requireApplicant, methodGuard } = require("./utils");
+
+const clean = (value, max = 3000) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+exports.handler = async event => {
+  const origin = allowedOrigin(event);
+  const guard = methodGuard(event, origin);
+  if (guard) return guard;
+  try {
+    const user = await requireApplicant(event);
+    const body = JSON.parse(event.body || "{}");
+    if (body.adultConfirmed !== true || body.mediaPermissionConfirmed !== true || body.privacyAccepted !== true) {
+      return response(400, { error: "Please confirm the eligibility, media permissions and privacy statements." }, origin);
+    }
+    const applicant = {
+      name: clean(body.name, 160),
+      email: clean(body.email, 254).toLowerCase(),
+      country: clean(body.country, 100),
+      whatsapp: clean(body.whatsapp, 40),
+      city: clean(body.city, 100),
+      contact: clean(body.contact, 30),
+      since: clean(body.since, 300),
+      howBecameFriends: clean(body.howBecameFriends, 3000),
+      howStayInTouch: clean(body.howStayInTouch, 2000),
+      memorableExperience: clean(body.memorableExperience, 3000),
+      whyConsider: clean(body.whyConsider, 3000),
+      memoriesDescription: clean(body.memoriesDescription, 1500),
+      giftWish: clean(body.giftWish, 100),
+      giftReason: clean(body.giftReason, 2000),
+      tripPreferences: clean(body.tripPreferences, 1500),
+      payoutPreference: clean(body.payoutPreference, 100)
+    };
+    if (Object.values(applicant).some(v => !v) || !validEmail(applicant.email) || applicant.email !== String(user.email || "").toLowerCase()) {
+      return response(400, { error: "Complete all required fields and use the email address on your verified account." }, origin);
+    }
+    if (!/^\+[1-9]\d{7,14}$/.test(applicant.whatsapp.replace(/[\s()-]/g, ""))) {
+      return response(400, { error: "Enter a valid WhatsApp number including its country code." }, origin);
+    }
+    const media = Array.isArray(body.media) ? body.media : [];
+    const requiredPhotos = media.filter(item => item && item.purpose === "required-photo" && item.resourceType === "image");
+    if (requiredPhotos.length < 3 || requiredPhotos.length > 12 || media.length > 20) {
+      return response(400, { error: "Upload at least three required photographs. The total media limit is 20 files." }, origin);
+    }
+    const { admin, cloudinary } = configureServices();
+    const verifiedMedia = [];
+    for (const item of media) {
+      if (!item || typeof item.publicId !== "string" || !["image", "video"].includes(item.resourceType)) {
+        return response(400, { error: "One or more uploaded files are invalid." }, origin);
+      }
+      const expectedPrefix = `christmas-circle/${user.uid}/`;
+      if (!item.publicId.startsWith(expectedPrefix) || item.publicId.length > 400) {
+        return response(400, { error: "One or more uploaded files do not belong to your account." }, origin);
+      }
+      const asset = await cloudinary.api.resource(item.publicId, {
+        resource_type: item.resourceType,
+        type: "authenticated"
+      });
+      const maxBytes = item.resourceType === "video" ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+      if (asset.bytes > maxBytes || asset.folder !== `christmas-circle/${user.uid}`) {
+        return response(400, { error: "An uploaded file exceeds the allowed size or folder restrictions." }, origin);
+      }
+      verifiedMedia.push({
+        publicId: asset.public_id,
+        resourceType: item.resourceType,
+        format: asset.format,
+        bytes: asset.bytes,
+        purpose: item.purpose === "required-photo" ? "required-photo" : "optional"
+      });
+    }
+    if (verifiedMedia.filter(item => item.purpose === "required-photo" && item.resourceType === "image").length < 3) {
+      return response(400, { error: "At least three verified photographs are required." }, origin);
+    }
+    const db = admin.firestore();
+    const existing = await db.collection("applications").where("applicantUid", "==", user.uid).limit(1).get();
+    if (!existing.empty) {
+      return response(409, { error: "An application is already linked to this account. Check your applicant dashboard for its progress." }, origin);
+    }
+    const reference = "CC-" + crypto.randomBytes(5).toString("hex").toUpperCase();
+    const doc = db.collection("applications").doc();
+    await doc.create({
+      applicantUid: user.uid,
+      reference,
+      applicant,
+      media: verifiedMedia,
+      status: "submitted",
+      timeline: [{
+        title: "Application received",
+        message: "Your application has been received and is awaiting review.",
+        dateLabel: new Date().toISOString()
+      }],
+      latestUpdate: "Your application has been received and is awaiting review.",
+      submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return response(201, { success: true, reference, status: "submitted" }, origin);
+  } catch (error) {
+    console.error("Application submission error:", error.message);
+    return response(error.statusCode || 500, { error: error.statusCode ? error.message : "We could not submit your application. Please check your uploads and try again." }, origin);
+  }
+};
