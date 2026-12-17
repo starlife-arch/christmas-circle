@@ -100,6 +100,8 @@ try{
   throw new Error("Firebase web configuration is missing. Add the project's web app settings to firebase-config.js.");
  }
  const app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);
+ window.christmasCircleAuth={getCurrentUser:()=>auth?.currentUser||null};
+ window.dispatchEvent(new Event("christmas-circle-auth-ready"));
  onAuthStateChanged(auth,user=>{
   if(unsubscribeApplications){unsubscribeApplications();unsubscribeApplications=null;}
   authPanel.hidden=!!user;dashboardPanel.hidden=!user;
