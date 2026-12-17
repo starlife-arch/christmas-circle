@@ -43,3 +43,16 @@ Install dependencies with `npm install`; Netlify installs the root `package.json
 ### Important current limitation
 
 The browser form now uses verified Firebase accounts, signed Cloudinary uploads and the submission function. Both endpoints are disabled unless `APPLICATIONS_ENABLED=true`; keep this flag unset while the administrator workflow, App Check or equivalent abuse controls, privacy/retention controls, and end-to-end tests are being completed. Signed uploads are capped per account per UTC day. The existing deny-by-default Firestore rules are intentionally unchanged.
+
+
+## Private administrator review
+
+- Open `/admin.html` on the deployed site. The page is not linked from the public navigation.
+- Administrator sign-in uses Firebase Authentication, but the server grants access only when the verified ID token contains the trusted Firebase custom claim `admin: true`.
+- Never add an administrator-creation form to the public site. A trusted project operator must assign the custom claim from a secure server-side Admin SDK environment. Do not share service-account keys or passwords in chat, source control, or frontend files.
+- The administrator API lists up to 100 applications, allows status/timeline updates, and issues five-minute Cloudinary private-download links only after checking the administrator claim and the stored asset identity.
+- Applicant media remains private in Cloudinary as authenticated assets. Do not switch these uploads to public delivery.
+
+### Launch gate
+
+Keep `APPLICATIONS_ENABLED` unset or `false`. Before changing it to `true`, verify all Firebase and Cloudinary secrets, the exact allowed origins, the administrator custom claim, the published campaign terms and privacy notice, media retention/deletion rules, abuse controls, and the full applicant/admin flows on a private deploy preview. The admin page being present does not mean the campaign is ready to launch.
