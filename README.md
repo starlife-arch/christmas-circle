@@ -35,7 +35,8 @@ Set these in **Netlify → Site configuration → Environment variables** for th
 - `CLOUDINARY_CLOUD_NAME`
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`
-- `ALLOWED_ORIGINS` (comma-separated exact origins, including the production site and any preview domain being tested)\n- `APPLICATIONS_ENABLED` (leave unset or set to `false`; only set to `true` after all launch checks and published terms are complete)
+- `ALLOWED_ORIGINS` (comma-separated exact origins, including the production site and any preview domain being tested)
+- `APPLICATIONS_ENABLED` (leave unset or set to `false`; only set to `true` after all launch checks and published terms are complete)
 
 Install dependencies with `npm install`; Netlify installs the root `package.json` dependencies during deployment. The Cloudinary account must support authenticated asset delivery. Configure retention/deletion and moderation policies before accepting real uploads.
 
