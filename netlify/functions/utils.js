@@ -46,6 +46,23 @@ function allowedOrigin(event) {
   return configured.includes(origin) ? origin : "";
 }
 
+async function requireAdmin(event) {
+  const header = event.headers.authorization || event.headers.Authorization || "";
+  if (!header.startsWith("Bearer ")) {
+    const error = new Error("Administrator sign-in is required.");
+    error.statusCode = 401;
+    throw error;
+  }
+  const { admin } = configureServices();
+  const decoded = await admin.auth().verifyIdToken(header.slice(7), true);
+  if (!decoded.email_verified || decoded.admin !== true) {
+    const error = new Error("This account is not authorized to access the administrator area.");
+    error.statusCode = 403;
+    throw error;
+  }
+  return decoded;
+}
+
 async function requireApplicant(event) {
   const header = event.headers.authorization || event.headers.Authorization || "";
   if (!header.startsWith("Bearer ")) {
@@ -70,4 +87,4 @@ function methodGuard(event, origin) {
   return null;
 }
 
-module.exports = { configureServices, response, allowedOrigin, requireApplicant, methodGuard };
+module.exports = { configureServices, response, allowedOrigin, requireApplicant, requireAdmin, methodGuard };
