@@ -3,11 +3,17 @@ import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from
 import { firebaseConfig } from "./firebase-config.js";
 const $ = id => document.getElementById(id);
 const safe = value => String(value ?? "").replace(/[&<>"\x27]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "\x27":"&#39;" }[char]));
-const labels = { submitted:"Submitted", under_review:"Under review", more_information_required:"More information required", shortlisted:"Shortlisted", selected:"Selected", not_selected:"Not selected" };
+const labels = { submitted:"Submitted", under_review:"Under review", more_information_required:"More information required", information_received:"Information received", shortlisted:"Shortlisted", selected:"Selected", not_selected:"Not selected", appeal_submitted:"Appeal submitted", appeal_accepted:"Appeal accepted", appeal_declined:"Appeal declined" };
 const statuses = Object.keys(labels);
 let auth, activeUser = null;
 const message = (id, text, error=false) => { const el=$(id); el.textContent=text; el.classList.toggle("error",error); };
 try { auth = getAuth(initializeApp(firebaseConfig)); } catch (error) { message("admin-login-message","Administrator sign-in is unavailable.",true); $("admin-login-form").querySelector("button").disabled = true; }
+async function communications(action, values={}) {
+ if (!activeUser) throw new Error("Please sign in again.");
+ const token=await activeUser.getIdToken(true);
+ const response=await fetch("/.netlify/functions/communications",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({action,...values})});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"The request could not be completed.");return data;
+}
 async function api(action, values={}) {
  if (!activeUser) throw new Error("Please sign in again.");
  const token=await activeUser.getIdToken(true);
@@ -28,13 +34,37 @@ function render(applications) {
    "<div class=\"admin-story\"><h3>Friendship story</h3><p><b>When they met</b>"+safe(a.since)+"</p><p><b>How they became friends</b>"+safe(a.howBecameFriends)+"</p><p><b>How they stay in touch</b>"+safe(a.howStayInTouch)+"</p><p><b>Memorable experience</b>"+safe(a.memorableExperience)+"</p><p><b>Why considered</b>"+safe(a.whyConsider)+"</p><p><b>Photo context</b>"+safe(a.memoriesDescription)+"</p><p><b>Gift wish</b>"+safe(a.giftWish)+" — "+safe(a.giftReason)+"</p><p><b>Trip preferences</b>"+safe(a.tripPreferences)+"</p><p><b>Preferred payout channel</b>"+safe(a.payoutPreference)+"</p></div>"+
    "<div class=\"admin-media\"><b>Private uploads</b><div>"+(media||"No uploaded media")+"</div><div class=\"private-preview\" aria-live=\"polite\"></div></div>"+
    "<form class=\"admin-update-form\"><label>Application status<select name=\"status\">"+options+"</select></label><label>Message to applicant<textarea name=\"message\" rows=\"2\" maxlength=\"500\" required placeholder=\"Write a clear progress update…\"></textarea></label><button class=\"next\" type=\"submit\">Save update →</button><p class=\"auth-message\" role=\"status\"></p></form>"+
+   "<section class=\"admin-communications\"><h3>Request additional information</h3><form class=\"request-info-form\"><label>Explain what is needed<textarea name=\"message\" maxlength=\"1500\" required></textarea></label><label>Requested fields <small>ONE FIELD PER LINE</small><textarea name=\"fields\" rows=\"3\" required placeholder=\"Tell us more about your experience\nAny additional context\"></textarea></label><button class=\"next\" type=\"submit\">Send information request</button><p class=\"auth-message\" role=\"status\"></p></form>"+
+   (app.appeal?"<h3>Appeal submitted</h3><p>"+safe(app.appeal.message)+"</p>"+(app.appeal.decision?"<p>Decision: "+safe(app.appeal.decision)+"</p>":"<form class=\"appeal-decision-form\"><label>Decision<select name=\"decision\"><option value=\"accepted\">Accept appeal</option><option value=\"declined\">Decline appeal</option></select></label><label>Message to applicant<textarea name=\"message\" required maxlength=\"1000\"></textarea></label><button class=\"next\" type=\"submit\">Save appeal decision</button><p class=\"auth-message\" role=\"status\"></p></form>"):"")+
+   "<h3>Private messages</h3><div class=\"admin-message-thread\" data-admin-thread>Loading messages…</div><form class=\"admin-message-form\"><label>Reply to applicant<textarea name=\"message\" rows=\"2\" maxlength=\"2000\" required></textarea></label><button class=\"next\" type=\"submit\">Send reply</button><p class=\"auth-message\" role=\"status\"></p></form></section>"+
    "<details class=\"admin-history\"><summary>Review history</summary><ul>"+history+"</ul></details></article>";
  }).join("");
 }
-async function loadApplications(){message("admin-message","Loading applications…");try{const data=await api("list");render(data.applications||[]);message("admin-message",(data.applications||[]).length+" application(s) loaded.");}catch(error){message("admin-message",error.message,true);}}
+async function loadThread(card){
+ const host=card.querySelector("[data-admin-thread]");
+ try{const data=await communications("admin_list_messages",{id:card.dataset.appId});host.innerHTML=(data.messages||[]).map(item=>"<p><b>"+safe(item.sender==="admin"?"Admin":"Applicant")+"</b><br>"+safe(item.text)+"</p>").join("")||"No messages yet.";}
+ catch(error){host.textContent=error.message;}
+}
+async function loadSettings(){
+ try{const data=await communications("settings");const button=$("chat-toggle");if(button){button.dataset.enabled=String(data.chatEnabled);button.textContent=data.chatEnabled?"Disable applicant chat":"Enable applicant chat";}}
+ catch(error){message("admin-message",error.message,true);}
+}
+async function loadApplications(){message("admin-message","Loading applications…");try{const data=await api("list");render(data.applications||[]);message("admin-message",(data.applications||[]).length+" application(s) loaded.");$("admin-list").querySelectorAll(".admin-application").forEach(loadThread);await loadSettings();}catch(error){message("admin-message",error.message,true);}}
 $("admin-login-form").addEventListener("submit",async event=>{event.preventDefault();if(!auth)return;const button=event.currentTarget.querySelector("button");button.disabled=true;try{await signInWithEmailAndPassword(auth,$("admin-email").value.trim(),$("admin-password").value);}catch(error){message("admin-login-message",error.code==="auth/too-many-requests"?"Too many attempts. Please wait and try again.":"Sign-in failed. Check your details or administrator access.",true);}finally{button.disabled=false;}});
 if (auth) onAuthStateChanged(auth,async user=>{$("admin-login").hidden=!!user;$("admin-dashboard").hidden=!user;activeUser=user;if(!user)return;try{const token=await user.getIdTokenResult(true);if(token.claims.admin!==true){await signOut(auth);message("admin-login-message","This account is not authorised for administrator access.",true);return;}$("admin-user").textContent=user.email||"Authorised administrator";await loadApplications();}catch(error){await signOut(auth);message("admin-login-message","Administrator access could not be verified.",true);}});
 $("admin-refresh").addEventListener("click",loadApplications);
+$("chat-toggle")?.addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;try{const enabled=button.dataset.enabled!=="true";await communications("settings",{chatEnabled:enabled});await loadSettings();}catch(error){message("admin-message",error.message,true);}finally{button.disabled=false;}});
 $("admin-signout").addEventListener("click",()=>signOut(auth));
 $("admin-list").addEventListener("click",async event=>{const button=event.target.closest("[data-media-id]");if(!button)return;button.disabled=true;try{const data=await api("media",{id:button.dataset.mediaId,index:Number(button.dataset.mediaIndex)});const card=button.closest(".admin-application"),preview=card.querySelector(".private-preview"),isVideo=button.textContent.includes("video"),node=document.createElement(isVideo?"video":"img");node.src=data.url;if(isVideo){node.controls=true;node.preload="metadata";}else{node.alt="Private applicant upload";node.loading="lazy";}const wrap=document.createElement("div");wrap.className="private-media-item";wrap.appendChild(node);const expiry=document.createElement("small");expiry.textContent="Temporary private link · expires in five minutes";wrap.appendChild(expiry);preview.appendChild(wrap);}catch(error){message("admin-message",error.message,true);}finally{button.disabled=false;}});
-$("admin-list").addEventListener("submit",async event=>{const form=event.target.closest(".admin-update-form");if(!form)return;event.preventDefault();const card=form.closest(".admin-application"),button=form.querySelector("button"),note=form.querySelector(".auth-message");button.disabled=true;note.textContent="Saving update…";try{await api("update",{id:card.dataset.appId,status:form.elements.status.value,message:form.elements.message.value});form.elements.message.value="";note.textContent="Update saved. The applicant dashboard will show the new status.";await loadApplications();}catch(error){note.textContent=error.message;note.classList.add("error");}finally{button.disabled=false;}});
+$("admin-list").addEventListener("submit",async event=>{
+ const form=event.target.closest("form");if(!form)return;event.preventDefault();
+ const card=form.closest(".admin-application"),button=form.querySelector("button"),note=form.querySelector(".auth-message");button.disabled=true;note.textContent="Saving…";
+ try{
+  if(form.matches(".admin-update-form")){await api("update",{id:card.dataset.appId,status:form.elements.status.value,message:form.elements.message.value});}
+  else if(form.matches(".request-info-form")){const fields=form.elements.fields.value.split("\n").map(value=>value.trim()).filter(Boolean).map(label=>({label,required:true,type:"textarea"}));await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});}
+  else if(form.matches(".appeal-decision-form")){await communications("appeal_decision",{id:card.dataset.appId,decision:form.elements.decision.value,message:form.elements.message.value});}
+  else if(form.matches(".admin-message-form")){await communications("admin_message",{id:card.dataset.appId,message:form.elements.message.value});}
+  form.reset();note.textContent="Saved successfully.";await loadApplications();
+ }catch(error){note.textContent=error.message;note.classList.add("error");}
+ finally{button.disabled=false;}
+});
