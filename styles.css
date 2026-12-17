@@ -12,3 +12,9 @@
 .portrait-overlay .star{font-size:21px;margin:0 0 5px;color:#f0d69b}
 .portrait-overlay strong{font:500 28px var(--serif);letter-spacing:5px}
 .portrait-overlay small{font-size:8px;letter-spacing:2.5px;margin-top:5px;color:#f0e4c6}
+
+/* Keep the portrait title clear of the image caption area */
+.portrait-overlay{padding:55px 18px 25px}
+.portrait-overlay .star{margin-bottom:8px}
+.portrait-overlay strong{line-height:1.15}
+.portrait-overlay small{line-height:1.5;white-space:normal}
