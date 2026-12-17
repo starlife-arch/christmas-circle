@@ -1,0 +1,13 @@
+{
+  "name": "christmas-circle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Christmas Circle campaign website and secure Netlify functions",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cloudinary": "^2.7.0",
+    "firebase-admin": "^13.5.0"
+  }
+}
