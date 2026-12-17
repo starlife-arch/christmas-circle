@@ -17,7 +17,7 @@ A temporary Christmas 2026 friendship-appreciation campaign website.
 - No prize, payout, device, or trip is guaranteed by submitting an application. Publish accurate terms before opening applications.
 
 ## Local preview
-Open `index.html` in a browser. The application flow is a design preview; submissions remain disabled until Firebase, signed Cloudinary uploads, anti-abuse controls, and published campaign terms are configured.
+Open `index.html` in a browser. The application flow is connected to the secure Netlify Functions, but the server rejects all uploads and submissions by default. The campaign remains closed until the organizer has configured the services, published the official terms and privacy notice, completed administrator and security testing, and deliberately enables intake.
 
 ## Secure application backend (deployment configuration required)
 
@@ -35,10 +35,10 @@ Set these in **Netlify → Site configuration → Environment variables** for th
 - `CLOUDINARY_CLOUD_NAME`
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`
-- `ALLOWED_ORIGINS` (comma-separated exact origins, including the production site and any preview domain being tested)
+- `ALLOWED_ORIGINS` (comma-separated exact origins, including the production site and any preview domain being tested)\n- `APPLICATIONS_ENABLED` (leave unset or set to `false`; only set to `true` after all launch checks and published terms are complete)
 
 Install dependencies with `npm install`; Netlify installs the root `package.json` dependencies during deployment. The Cloudinary account must support authenticated asset delivery. Configure retention/deletion and moderation policies before accepting real uploads.
 
 ### Important current limitation
 
-These endpoints are backend foundations; the existing application form is still a preview and is not yet connected to them. Do not open the campaign or relax Firestore rules until the browser upload/submission flow, rate limiting/App Check, administrator workflow, and end-to-end privacy tests are complete. The existing deny-by-default Firestore rules are intentionally unchanged.
+The browser form now uses verified Firebase accounts, signed Cloudinary uploads and the submission function. Both endpoints are disabled unless `APPLICATIONS_ENABLED=true`; keep this flag unset while the administrator workflow, App Check or equivalent abuse controls, privacy/retention controls, and end-to-end tests are being completed. Signed uploads are capped per account per UTC day. The existing deny-by-default Firestore rules are intentionally unchanged.
