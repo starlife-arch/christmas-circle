@@ -18,3 +18,27 @@ A temporary Christmas 2026 friendship-appreciation campaign website.
 
 ## Local preview
 Open `index.html` in a browser. The application flow is a design preview; submissions remain disabled until Firebase, signed Cloudinary uploads, anti-abuse controls, and published campaign terms are configured.
+
+## Secure application backend (deployment configuration required)
+
+This branch adds two Netlify Functions:
+- `/.netlify/functions/create-upload-signature`: verifies a Firebase ID token and returns a short-lived Cloudinary signature for authenticated media uploads.
+- `/.netlify/functions/submit-application`: verifies the applicant's Firebase ID token and verified email, validates the submission, checks that uploaded assets belong to that applicant's private Cloudinary folder, and creates one Firestore application per account.
+
+### Required Netlify environment variables
+
+Set these in **Netlify → Site configuration → Environment variables** for the site and deploy contexts. Never put the private values in frontend files or GitHub.
+
+- `FIREBASE_PROJECT_ID`
+- `FIREBASE_CLIENT_EMAIL`
+- `FIREBASE_PRIVATE_KEY` (the service-account private key; preserve newlines or use escaped `\\n`)
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
+- `ALLOWED_ORIGINS` (comma-separated exact origins, including the production site and any preview domain being tested)
+
+Install dependencies with `npm install`; Netlify installs the root `package.json` dependencies during deployment. The Cloudinary account must support authenticated asset delivery. Configure retention/deletion and moderation policies before accepting real uploads.
+
+### Important current limitation
+
+These endpoints are backend foundations; the existing application form is still a preview and is not yet connected to them. Do not open the campaign or relax Firestore rules until the browser upload/submission flow, rate limiting/App Check, administrator workflow, and end-to-end privacy tests are complete. The existing deny-by-default Firestore rules are intentionally unchanged.
