@@ -2,6 +2,21 @@ const { configureServices, response, allowedOrigin, requireAdmin, methodGuard } 
 
 const statuses = new Set(["submitted", "under_review", "more_information_required", "information_received", "shortlisted", "selected", "not_selected", "appeal_submitted", "appeal_accepted", "appeal_declined"]);
 const clean = (value, max = 500) => typeof value === "string" ? value.trim().slice(0, max) : "";
+async function notifyApplicant(email, reference, status) {
+  if (!email || !process.env.BREVO_API_KEY || !process.env.EMAIL_FROM_ADDRESS) return;
+  try {
+    await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "accept": "application/json", "api-key": process.env.BREVO_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({
+        sender: { name: process.env.EMAIL_FROM_NAME || "The Christmas Circle", email: process.env.EMAIL_FROM_ADDRESS },
+        to: [{ email }],
+        subject: "Your Christmas Circle application has been updated",
+        textContent: "The status of application " + reference + " is now " + status.replaceAll("_", " ") + ". Sign in to your account to read the latest update."
+      })
+    });
+  } catch (error) { console.error("Status notification email error:", error.message); }
+}
 
 exports.handler = async event => {
   const origin = allowedOrigin(event);
@@ -64,6 +79,11 @@ exports.handler = async event => {
         return true;
       });
       if (!result) return response(404, { error: "Application not found." }, origin);
+      try {
+        const updated = (await ref.get()).data();
+        const applicantUser = await admin.auth().getUser(updated.applicantUid);
+        await notifyApplicant(applicantUser.email, updated.reference || id, status);
+      } catch (emailError) { console.error("Applicant status notification skipped:", emailError.message); }
       return response(200, { success: true }, origin);
     }
 
