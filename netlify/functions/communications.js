@@ -1,26 +1,9 @@
 const { configureServices, response, allowedOrigin, requireApplicant, requireAdmin, methodGuard } = require("./utils");
 
+const { sendBrandedEmail } = require("./email-template");
 const clean = (value, max = 2000) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const emailEnabled = () => !!(process.env.BREVO_API_KEY && process.env.EMAIL_FROM_ADDRESS);
-async function notify(to, subject, text) {
-  if (!emailEnabled() || !to) return false;
-  try {
-    const result = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: { "accept": "application/json", "api-key": process.env.BREVO_API_KEY, "content-type": "application/json" },
-      body: JSON.stringify({
-        sender: { name: process.env.EMAIL_FROM_NAME || "The Christmas Circle", email: process.env.EMAIL_FROM_ADDRESS },
-        to: [{ email: to }],
-        subject,
-        textContent: text
-      })
-    });
-    if (!result.ok) console.error("Notification email failed:", result.status);
-    return result.ok;
-  } catch (error) {
-    console.error("Notification email error:", error.message);
-    return false;
-  }
+async function notify(to, subject, message, buttonUrl = "https://christmas-circle.netlify.app/#account") {
+  return sendBrandedEmail(to, subject, { title: subject, message, buttonUrl, buttonLabel: "View secure account" });
 }
 async function getApplication(db, uid) {
   const ref = db.collection("applications").doc(uid);
@@ -138,13 +121,16 @@ exports.handler = async event => {
       const request = data.requestedInfo;
       if (!request || data.status !== "more_information_required" || request.response) return response(409, { error: "There is no open information request for this application." }, origin);
       const cleanAnswers = {};
+      const answerLabels = {};
       for (const field of (request.fields || [])) {
         if (field.type === "file") continue;
         const answer = clean(answers[field.id], 2000);
         if (field.required && !answer) return response(400, { error: "Please complete: " + field.label }, origin);
         cleanAnswers[field.id] = answer;
+        answerLabels[field.id] = field.label;
       }
-      const media = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
+      const media = Array.isArray(body.media) ? body.media : [];
+      if (media.length > 10) return response(400, { error: "Please upload no more than 10 additional files per request." }, origin);
       const verifiedMedia = [];
       for (const item of media) {
         const requestedField = (request.fields || []).find(field => field.id === clean(item?.fieldId, 80) && field.type === "file");
@@ -165,7 +151,7 @@ exports.handler = async event => {
       const message = "The requested additional information has been submitted.";
       const updates = {
         status: "information_received",
-        "requestedInfo.response": { answers: cleanAnswers, media: verifiedMedia, submittedAt: admin.firestore.FieldValue.serverTimestamp() },
+        "requestedInfo.response": { answers: cleanAnswers, answerLabels, media: verifiedMedia, submittedAt: admin.firestore.FieldValue.serverTimestamp() },
         latestUpdate: message,
         timeline: admin.firestore.FieldValue.arrayUnion({ title: "Additional information received", message, dateLabel: new Date().toISOString() }),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
