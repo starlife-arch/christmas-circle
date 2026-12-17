@@ -50,7 +50,7 @@ exports.handler = async event => {
       });
       if (shouldNotify) {
         const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "";
-        await notify(adminEmail, "New Christmas Circle account", "A new account has been created. Sign in to the private administrator area to review account activity. No applicant information is included in this email.");
+        await notify(adminEmail, "New Christmas Circle account", "A new account has been created. Sign in to the private administrator area to review account activity. No applicant information is included in this email.", "https://christmas-circle.netlify.app/admin.html");
       }
       return response(200, { success: true }, origin);
     }
@@ -92,7 +92,7 @@ exports.handler = async event => {
       });
       const destination = fromAdmin ? applicantAddress : (process.env.ADMIN_NOTIFICATION_EMAIL || "");
       await notify(destination, fromAdmin ? "A reply is waiting in your Christmas Circle account" : "New message from a Christmas Circle applicant",
-        fromAdmin ? "The campaign administrator has replied. Sign in to your applicant account to read the message." : "A user has sent a message. Sign in to the private administrator area to reply.");
+        fromAdmin ? "The campaign administrator has replied. Sign in to your applicant account to read the message." : "A user has sent a message. Sign in to the private administrator area to reply.", fromAdmin ? "https://christmas-circle.netlify.app/#account" : "https://christmas-circle.netlify.app/admin.html");
       return response(201, { success: true }, origin);
     }
 
@@ -158,7 +158,7 @@ exports.handler = async event => {
       };
       if (verifiedMedia.length) updates.media = admin.firestore.FieldValue.arrayUnion(...verifiedMedia);
       await ref.update(updates);
-      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "Additional information submitted", "An applicant has submitted the requested information. Sign in to the private administrator area to review it.");
+      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "Additional information submitted", "An applicant has submitted the requested information. Sign in to the private administrator area to review it.", "https://christmas-circle.netlify.app/admin.html");
       return response(200, { success: true }, origin);
     }
 
@@ -180,7 +180,7 @@ exports.handler = async event => {
         submitted = true;
       });
       if (!submitted) return response(409, { error: "An appeal is available only once after a not-selected decision." }, origin);
-      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "A Christmas Circle appeal was submitted", "An applicant has submitted their one permitted appeal. Sign in to the private administrator area to review it.");
+      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "A Christmas Circle appeal was submitted", "An applicant has submitted their one permitted appeal. Sign in to the private administrator area to review it.", "https://christmas-circle.netlify.app/admin.html");
       return response(201, { success: true }, origin);
     }
 
