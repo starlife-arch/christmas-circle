@@ -18,3 +18,8 @@
 .portrait-overlay .star{margin-bottom:8px}
 .portrait-overlay strong{line-height:1.15}
 .portrait-overlay small{line-height:1.5;white-space:normal}
+
+/* Simplified portrait label: one clear name and subtitle */
+.portrait-overlay{padding:24px 16px 20px;background:linear-gradient(transparent,rgba(5,35,26,.82));gap:5px}
+.portrait-overlay strong{font:500 29px/1.15 var(--serif);letter-spacing:5px}
+.portrait-overlay small{font:600 8px/1.4 var(--sans);letter-spacing:2.5px;white-space:normal}
