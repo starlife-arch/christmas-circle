@@ -34,7 +34,7 @@
   if(!user.emailVerified){setMessage("Please verify your email address before submitting.",true);document.getElementById("account")?.scrollIntoView({behavior:"smooth"});return;}
   const requiredPhotos=filesFrom("photos"),extraPhotos=filesFrom("additional-photos"),videos=filesFrom("friendship-video");
   const allFiles=[...requiredPhotos,...extraPhotos,...videos];
-  if(requiredPhotos.length<3){setMessage("Please upload at least three full-length photographs.",true);show(2);return;}
+  if(requiredPhotos.length<3||requiredPhotos.length>12){setMessage("Please upload between three and twelve full-length photographs.",true);show(2);return;}
   if(allFiles.length>20){setMessage("You can upload up to 20 files in total.",true);show(2);return;}
   if(allFiles.some(file=>!file.type.startsWith("image/")&&!file.type.startsWith("video/"))){setMessage("Only supported image and video files can be uploaded.",true);return;}
   if(allFiles.some(file=>file.type.startsWith("image/")&&!["image/jpeg","image/png","image/webp"].includes(file.type))||videos.some(file=>!["video/mp4","video/quicktime","video/webm"].includes(file.type))){setMessage("Please use JPG, PNG or WebP photos and MP4, MOV or WebM video.",true);return;}
