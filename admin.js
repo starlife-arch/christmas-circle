@@ -10,13 +10,13 @@ const message = (id, text, error=false) => { const el=$(id); el.textContent=text
 try { auth = getAuth(initializeApp(firebaseConfig)); } catch (error) { message("admin-login-message","Administrator sign-in is unavailable.",true); $("admin-login-form").querySelector("button").disabled = true; }
 async function communications(action, values={}) {
  if (!activeUser) throw new Error("Please sign in again.");
- const token=await activeUser.getIdToken(true);
+ const token=await activeUser.getIdToken();
  const response=await fetch("/.netlify/functions/communications",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({action,...values})});
  const data=await response.json();if(!response.ok)throw new Error(data.error||"The request could not be completed.");return data;
 }
 async function api(action, values={}) {
  if (!activeUser) throw new Error("Please sign in again.");
- const token=await activeUser.getIdToken(true);
+ const token=await activeUser.getIdToken();
  const response=await fetch("/.netlify/functions/admin-applications",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({action,...values})});
  const data=await response.json(); if(!response.ok) throw new Error(data.error||"The request could not be completed."); return data;
 }
@@ -52,7 +52,7 @@ async function loadSettings(){
 }
 async function loadApplications(){message("admin-message","Loading applications…");try{const data=await api("list");render(data.applications||[]);message("admin-message",(data.applications||[]).length+" application(s) loaded.");$("admin-list").querySelectorAll(".admin-application").forEach(loadThread);await loadSettings();}catch(error){message("admin-message",error.message,true);}}
 $("admin-login-form").addEventListener("submit",async event=>{event.preventDefault();if(!auth)return;const button=event.currentTarget.querySelector("button");button.disabled=true;try{await signInWithEmailAndPassword(auth,$("admin-email").value.trim(),$("admin-password").value);}catch(error){message("admin-login-message",error.code==="auth/too-many-requests"?"Too many attempts. Please wait and try again.":"Sign-in failed. Check your details or administrator access.",true);}finally{button.disabled=false;}});
-if (auth) onAuthStateChanged(auth,async user=>{$("admin-login").hidden=!!user;$("admin-dashboard").hidden=!user;activeUser=user;if(!user)return;try{const token=await user.getIdTokenResult(true);if(token.claims.admin!==true){await signOut(auth);message("admin-login-message","This account is not authorised for administrator access.",true);return;}$("admin-user").textContent=user.email||"Authorised administrator";await loadApplications();}catch(error){await signOut(auth);message("admin-login-message","Administrator access could not be verified.",true);}});
+if (auth) onAuthStateChanged(auth,async user=>{$("admin-login").hidden=!!user;$("admin-dashboard").hidden=!user;activeUser=user;if(!user)return;try{const token=await user.getIdTokenResult();if(token.claims.admin!==true){await signOut(auth);message("admin-login-message","This account is not authorised for administrator access.",true);return;}$("admin-user").textContent=user.email||"Authorised administrator";await loadApplications();}catch(error){await signOut(auth);message("admin-login-message","Administrator access could not be verified.",true);}});
 $("admin-refresh").addEventListener("click",loadApplications);
 $("admin-list").addEventListener("change",event=>{
  const select=event.target.closest('.admin-update-form select[name="status"]');if(!select)return;
