@@ -29,3 +29,12 @@ This repository currently contains a frontend preview only. Do not advertise app
 - [ ] Test privacy, access controls, upload failures, abuse controls and deletion workflow.
 - [ ] Add the approved Dave portrait at assets/dave-photo.jpg after confirming permission to publish it.
 - [ ] Run a complete test application before opening the campaign.
+
+## Applicant accounts and progress dashboard
+- [ ] Add Firebase web app settings to `firebase-config.js` (web config only; never add service-account secrets).
+- [ ] Enable Email/Password and email verification in Firebase Authentication.
+- [ ] Add the deployed Netlify domain to Firebase Authentication authorized domains.
+- [ ] Deploy the reviewed Firestore rules.
+- [ ] Create administrator accounts and assign the `admin: true` custom claim using a trusted Admin SDK environment; never let the browser assign admin roles.
+- [ ] Build and test trusted application submission, validation, reference generation and private media upload before accepting entries.
+- [ ] Test account creation, email verification, sign-in, sign-out, password reset, applicant-only reads and admin-only status changes.
