@@ -100,7 +100,7 @@ function renderApplications(snapshot){
   const progress=status==="not_selected"?100:Math.max(1,steps.indexOf(status)+1)*25;
   const request=data.requestedInfo;
   const requestForm=status==="more_information_required"&&request&&!request.response?
-   '<section class="communication-panel"><h4>Additional information requested</h4><p>'+safeText(request.message)+'</p><form data-submit-info>'+((request.fields||[]).map(field=>'<label>'+safeText(field.label)+(field.required?' *':'')+(field.type==="textarea"?'<textarea name="'+safeText(field.id)+'" '+(field.required?'required':'')+'></textarea>':'<input name="'+safeText(field.id)+'" '+(field.required?'required':'')+'>')+'</label>').join(""))+'<button class="next" type="submit">Submit requested information</button><p class="auth-message" role="status"></p></form></section>' : "";
+   '<section class="communication-panel"><h4>Additional information requested</h4><p>'+safeText(request.message)+'</p><form data-submit-info>'+((request.fields||[]).map(field=>'<label>'+safeText(field.label)+(field.required?' *':'')+(field.type==="textarea"?'<textarea name="'+safeText(field.id)+'" '+(field.required?'required':'')+'></textarea>':field.type==="file"?'<input type="file" name="'+safeText(field.id)+'" data-media-type="'+safeText(field.mediaType||"image")+'" accept="'+(field.mediaType==="video"?"video/mp4,video/quicktime,video/webm":"image/jpeg,image/png,image/webp")+'" '+(field.required?'required':'')+'>':'<input name="'+safeText(field.id)+'" '+(field.required?'required':'')+'>')+'</label>').join(""))+'<button class="next" type="submit">Submit requested information</button><p class="auth-message" role="status"></p></form></section>' : "";
   const appealForm=status==="not_selected"&&!data.appeal?
    '<section class="communication-panel"><h4>Appeal this decision</h4><p>You may submit one appeal explaining why you would like the decision reconsidered.</p><form data-appeal><label>Your appeal<textarea name="message" rows="4" maxlength="2000" required></textarea></label><button class="next" type="submit">Submit my one appeal</button><p class="auth-message" role="status"></p></form></section>' : "";
   const appealStatus=data.appeal?'<section class="communication-panel"><h4>Appeal status</h4><p>'+safeText(data.appeal.decisionMessage|| (data.appeal.decision?"Your appeal has been reviewed.":"Your one-time appeal has been received and is awaiting review."))+'</p></section>':"";
@@ -118,6 +118,16 @@ async function loadMessages(user, card){
   thread.innerHTML=(data.messages||[]).map(item=>'<p class="message-bubble '+(item.sender==="applicant"?"mine":"")+'"><b>'+safeText(item.sender==="admin"?"Campaign team":"You")+'</b><span>'+safeText(item.text)+'</span><small>'+safeText(item.createdAt||"")+'</small></p>').join("")||"<p>No messages yet. You can send a private message to the campaign team here.</p>";
  }catch(error){thread.textContent=error.message;}
 }
+async function uploadRequestedFile(file,user,fieldId){
+ const token=await user.getIdToken(true),resourceType=file.type.startsWith("video/")?"video":"image";
+ const signatureResponse=await fetch("/.netlify/functions/create-upload-signature",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({resourceType,purpose:"additional-info"})});
+ const signed=await signatureResponse.json();if(!signatureResponse.ok)throw new Error(signed.error||"A secure upload could not be prepared.");
+ if(file.size>signed.maxBytes)throw new Error(file.name+" is larger than the allowed file size.");
+ const data=new FormData();data.append("file",file);data.append("api_key",signed.apiKey);data.append("timestamp",String(signed.timestamp));data.append("folder",signed.folder);data.append("type",signed.type);data.append("allowed_formats",signed.allowedFormats.join(","));data.append("signature",signed.signature);
+ const uploaded=await fetch("https://api.cloudinary.com/v1_1/"+encodeURIComponent(signed.cloudName)+"/"+resourceType+"/upload",{method:"POST",body:data});
+ const result=await uploaded.json();if(!uploaded.ok)throw new Error("An additional file could not be uploaded.");
+ return {fieldId,publicId:result.public_id,resourceType};
+}
 document.getElementById("application-list").addEventListener("submit",async event=>{
  const form=event.target.closest("form");if(!form)return;
  event.preventDefault();const card=form.closest("[data-application-id]"),note=form.querySelector(".auth-message"),button=form.querySelector("button");
@@ -126,7 +136,13 @@ document.getElementById("application-list").addEventListener("submit",async even
   let action,values={};
   if(form.matches("[data-send-message]")){action="send_message";values.message=form.elements.message.value;}
   else if(form.matches("[data-appeal]")){action="appeal";values.message=form.elements.message.value;}
-  else if(form.matches("[data-submit-info]")){action="submit_info";values.answers=Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.value]));}
+  else if(form.matches("[data-submit-info]")){
+   action="submit_info";values.answers={};values.media=[];
+   for(const field of [...form.elements].filter(el=>el.name)){
+    if(field.type==="file"){if(field.files?.[0])values.media.push(await uploadRequestedFile(field.files[0],auth.currentUser,field.name));}
+    else values.answers[field.name]=field.value;
+   }
+  }
   else return;
   await communication(auth.currentUser,action,values);
   note.textContent="Submitted successfully.";
