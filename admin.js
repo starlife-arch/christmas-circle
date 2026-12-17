@@ -76,7 +76,7 @@ $("admin-list").addEventListener("submit",async event=>{
    const status=form.elements.status.value;
    if(status==="more_information_required"){
     const requestForm=card.querySelector(".request-info-form");
-    if(!requestForm||!requestForm.elements.fields.value.trim()||!requestForm.elements.message.value.trim())throw new Error("Complete the additional-information request form that appeared below.");
+    if(!requestForm||(!requestForm.elements.fields.value.trim()&&!requestForm.elements.requestPhoto.checked&&!requestForm.elements.requestVideo.checked)||!requestForm.elements.message.value.trim())throw new Error("Complete the request explanation and add written information or select a media upload.");
     const fields=requestedFields(requestForm);
     if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");
     await communications("request_info",{id:card.dataset.appId,message:requestForm.elements.message.value,fields});
