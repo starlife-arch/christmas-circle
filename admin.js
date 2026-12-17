@@ -77,10 +77,12 @@ $("admin-list").addEventListener("submit",async event=>{
    if(status==="more_information_required"){
     const requestForm=card.querySelector(".request-info-form");
     if(!requestForm||!requestForm.elements.fields.value.trim()||!requestForm.elements.message.value.trim())throw new Error("Complete the additional-information request form that appeared below.");
-    const fields=requestedFields(requestForm);if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");await communications("request_info",{id:card.dataset.appId,message:requestForm.elements.message.value,fields});;
+    const fields=requestedFields(requestForm);
+    if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");
+    await communications("request_info",{id:card.dataset.appId,message:requestForm.elements.message.value,fields});
    }else{await api("update",{id:card.dataset.appId,status,message:form.elements.message.value});}
   }
-  else if(form.matches(".request-info-form")){const fields=requestedFields(form);if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});});await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});}
+  else if(form.matches(".request-info-form")){const fields=requestedFields(form);if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});}
   else if(form.matches(".appeal-decision-form")){await communications("appeal_decision",{id:card.dataset.appId,decision:form.elements.decision.value,message:form.elements.message.value});}
   else if(form.matches(".admin-message-form")){await communications("admin_message",{id:card.dataset.appId,message:form.elements.message.value});}
   form.reset();note.textContent="Saved successfully.";await loadApplications();
