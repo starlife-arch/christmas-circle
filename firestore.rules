@@ -1,7 +1,28 @@
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    // Default deny until trusted submission and admin services are reviewed.
-    match /{document=**} { allow read, write: if false; }
+ match /databases/{database}/documents {
+  function signedIn() { return request.auth != null; }
+  function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+
+  match /applications/{applicationId} {
+   // Applicants can read only their own record. Admin access is granted only
+   // through a trusted Firebase custom claim set outside the public website.
+   allow read: if isAdmin() || (signedIn() && resource.data.applicantUid == request.auth.uid);
+
+   // Submission remains disabled until trusted server-side validation and
+   // private media-upload services are deployed and tested.
+   allow create, delete: if false;
+
+   // Only administrators may change review status and append review updates.
+   allow update: if isAdmin()
+    && request.resource.data.diff(resource.data).affectedKeys()
+      .hasOnly(['status', 'timeline', 'latestUpdate', 'updatedAt'])
+    && request.resource.data.status in [
+      'submitted', 'under_review', 'more_information_required',
+      'shortlisted', 'selected', 'not_selected'
+    ];
   }
+
+  match /{document=**} { allow read, write: if false; }
+ }
 }
