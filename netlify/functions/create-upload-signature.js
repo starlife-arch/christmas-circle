@@ -22,7 +22,8 @@ exports.handler = async event => {
     const maxBytes = resourceType === "video" ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
     const folder = `christmas-circle/${user.uid}`;
     const timestamp = Math.floor(Date.now() / 1000);
-    const params = { timestamp, folder, type: "authenticated" };
+    const allowedFormats = resourceType === "video" ? ["mp4", "mov", "webm"] : ["jpg", "jpeg", "png", "webp"];
+    const params = { timestamp, folder, type: "authenticated", allowed_formats: allowedFormats.join(",") };
     const { admin, cloudinary } = configureServices();
     const limitRef = admin.firestore().collection("uploadLimits").doc(user.uid);
     const today = new Date().toISOString().slice(0, 10);
@@ -45,7 +46,7 @@ exports.handler = async event => {
       apiKey: process.env.CLOUDINARY_API_KEY,
       cloudName: process.env.CLOUDINARY_CLOUD_NAME,
       resourceType,
-      allowedFormats: resourceType === "video" ? ["mp4", "mov", "webm"] : ["jpg", "jpeg", "png", "webp"],
+      allowedFormats,
       maxBytes
     }, origin);
   } catch (error) {
