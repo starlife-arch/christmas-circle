@@ -1,6 +1,6 @@
 const { configureServices, response, allowedOrigin, requireAdmin, methodGuard } = require("./utils");
 
-const statuses = new Set(["submitted", "under_review", "more_information_required", "shortlisted", "selected", "not_selected"]);
+const statuses = new Set(["submitted", "under_review", "more_information_required", "information_received", "shortlisted", "selected", "not_selected", "appeal_submitted", "appeal_accepted", "appeal_declined"]);
 const clean = (value, max = 500) => typeof value === "string" ? value.trim().slice(0, max) : "";
 
 exports.handler = async event => {
@@ -24,6 +24,8 @@ exports.handler = async event => {
           status: data.status || "submitted",
           timeline: Array.isArray(data.timeline) ? data.timeline : [],
           latestUpdate: data.latestUpdate || "",
+          requestedInfo: data.requestedInfo || null,
+          appeal: data.appeal || null,
           submittedAt: data.submittedAt?.toDate?.()?.toISOString?.() || null,
           media: Array.isArray(data.media) ? data.media.map(item => ({
             publicId: item.publicId,
