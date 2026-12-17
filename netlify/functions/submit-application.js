@@ -32,7 +32,7 @@ exports.handler = async event => {
       tripPreferences: clean(body.tripPreferences, 1500),
       payoutPreference: clean(body.payoutPreference, 100)
     };
-    if (Object.values(applicant).some(v => !v) || !validEmail(applicant.email) || applicant.email !== String(user.email || "").toLowerCase()) {
+    if (!applicant.name || !applicant.email || !applicant.country || !applicant.whatsapp || !applicant.city || !applicant.contact || !applicant.howBecameFriends || !applicant.memorableExperience || !applicant.whyConsider || !validEmail(applicant.email) || applicant.email !== String(user.email || "").toLowerCase()) {
       return response(400, { error: "Complete all required fields and use the email address on your verified account." }, origin);
     }
     if (!/^\+[1-9]\d{7,14}$/.test(applicant.whatsapp.replace(/[\s()-]/g, ""))) {
@@ -73,12 +73,12 @@ exports.handler = async event => {
       return response(400, { error: "At least three verified photographs are required." }, origin);
     }
     const db = admin.firestore();
-    const existing = await db.collection("applications").where("applicantUid", "==", user.uid).limit(1).get();
-    if (!existing.empty) {
+    const doc = db.collection("applications").doc(user.uid);
+    const existing = await doc.get();
+    if (existing.exists) {
       return response(409, { error: "An application is already linked to this account. Check your applicant dashboard for its progress." }, origin);
     }
     const reference = "CC-" + crypto.randomBytes(5).toString("hex").toUpperCase();
-    const doc = db.collection("applications").doc();
     await doc.create({
       applicantUid: user.uid,
       reference,
