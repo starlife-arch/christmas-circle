@@ -43,8 +43,17 @@ exports.handler = async event => {
   try {
     const body = JSON.parse(event.body || "{}");
     const isAdminAction = ["settings", "request_info", "appeal_decision", "admin_message", "admin_list_messages", "admin_account_event"].includes(body.action);
-    const user = isAdminAction ? await requireAdmin(event) : await requireApplicant(event);
     const { admin } = configureServices();
+    let user;
+    if (body.action === "account_created") {
+      const header = event.headers.authorization || event.headers.Authorization || "";
+      if (!header.startsWith("Bearer ")) {
+        const error = new Error("Sign in is required."); error.statusCode = 401; throw error;
+      }
+      user = await admin.auth().verifyIdToken(header.slice(7), true);
+    } else {
+      user = isAdminAction ? await requireAdmin(event) : await requireApplicant(event);
+    }
     const db = admin.firestore();
     const settingsRef = db.collection("siteSettings").doc("communications");
 
