@@ -4,6 +4,19 @@ const { configureServices, response, allowedOrigin, requireApplicant, methodGuar
 const clean = (value, max = 3000) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
+async function notifyEmail(to, subject, text) {
+  if (!to || !process.env.BREVO_API_KEY || !process.env.EMAIL_FROM_ADDRESS) return false;
+  try {
+    const result = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "accept": "application/json", "api-key": process.env.BREVO_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({ sender: { name: process.env.EMAIL_FROM_NAME || "The Christmas Circle", email: process.env.EMAIL_FROM_ADDRESS }, to: [{ email: to }], subject, textContent: text })
+    });
+    if (!result.ok) console.error("Application notification email failed:", result.status);
+    return result.ok;
+  } catch (error) { console.error("Application notification email error:", error.message); return false; }
+}
+
 exports.handler = async event => {
   const origin = allowedOrigin(event);
   const guard = methodGuard(event, origin);
