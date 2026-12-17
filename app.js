@@ -21,7 +21,7 @@
   if(!signatureResponse.ok)throw new Error(signed.error||"A secure upload could not be prepared.");
   if(file.size>signed.maxBytes)throw new Error(file.name+" is larger than the allowed file size.");
   const data=new FormData();
-  data.append("file",file);data.append("api_key",signed.apiKey);data.append("timestamp",String(signed.timestamp));data.append("folder",signed.folder);data.append("type",signed.type);data.append("signature",signed.signature);
+  data.append("file",file);data.append("api_key",signed.apiKey);data.append("timestamp",String(signed.timestamp));data.append("folder",signed.folder);data.append("type",signed.type);data.append("allowed_formats",signed.allowedFormats.join(","));data.append("signature",signed.signature);
   const response=await fetch("https://api.cloudinary.com/v1_1/"+encodeURIComponent(signed.cloudName)+"/"+resourceType+"/upload",{method:"POST",body:data});
   const result=await response.json();
   if(!response.ok)throw new Error("An upload failed. Please check the file and try again.");
