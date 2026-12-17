@@ -1,0 +1,27 @@
+name: Validate application code
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check browser scripts
+        run: |
+          node --check app.js
+          node --input-type=module --check < auth.js
+          node --input-type=module --check < admin.js
+          node --input-type=module --check < firebase-config.js
+      - name: Check server functions and setup scripts
+        run: |
+          for file in netlify/functions/*.js scripts/*.js; do
+            node --check "$file"
+          done
