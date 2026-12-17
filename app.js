@@ -30,7 +30,7 @@
  async function submitApplication(){
   const bridge=window.christmasCircleAuth,user=bridge?.getCurrentUser?.();
   if(!user){setMessage("Please create an account or sign in before submitting.",true);document.getElementById("account")?.scrollIntoView({behavior:"smooth"});return;}
-  await user.reload();
+  try{await user.reload();}catch(error){setMessage("We could not refresh your account status. Please sign in again and retry.",true);return;}
   if(!user.emailVerified){setMessage("Please verify your email address before submitting.",true);document.getElementById("account")?.scrollIntoView({behavior:"smooth"});return;}
   const requiredPhotos=filesFrom("photos"),extraPhotos=filesFrom("additional-photos"),videos=filesFrom("friendship-video");
   const allFiles=[...requiredPhotos,...extraPhotos,...videos];
