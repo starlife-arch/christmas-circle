@@ -1,0 +1,185 @@
+const { configureServices, response, allowedOrigin, requireApplicant, requireAdmin, methodGuard } = require("./utils");
+
+const clean = (value, max = 2000) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const emailEnabled = () => !!(process.env.BREVO_API_KEY && process.env.EMAIL_FROM_ADDRESS);
+async function notify(to, subject, text) {
+  if (!emailEnabled() || !to) return false;
+  try {
+    const result = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "accept": "application/json", "api-key": process.env.BREVO_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({
+        sender: { name: process.env.EMAIL_FROM_NAME || "The Christmas Circle", email: process.env.EMAIL_FROM_ADDRESS },
+        to: [{ email: to }],
+        subject,
+        textContent: text
+      })
+    });
+    if (!result.ok) console.error("Notification email failed:", result.status);
+    return result.ok;
+  } catch (error) {
+    console.error("Notification email error:", error.message);
+    return false;
+  }
+}
+async function getApplication(db, uid) {
+  const ref = db.collection("applications").doc(uid);
+  const snapshot = await ref.get();
+  if (!snapshot.exists) {
+    const error = new Error("Application not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+  return { ref, data: snapshot.data() };
+}
+async function applicantEmail(admin, uid) {
+  try { return (await admin.auth().getUser(uid)).email || ""; } catch { return ""; }
+}
+
+exports.handler = async event => {
+  const origin = allowedOrigin(event);
+  const guard = methodGuard(event, origin);
+  if (guard) return guard;
+  try {
+    const body = JSON.parse(event.body || "{}");
+    const isAdminAction = ["settings", "request_info", "appeal_decision", "admin_message", "admin_account_event"].includes(body.action);
+    const user = isAdminAction ? await requireAdmin(event) : await requireApplicant(event);
+    const { admin } = configureServices();
+    const db = admin.firestore();
+    const settingsRef = db.collection("siteSettings").doc("communications");
+
+    if (body.action === "account_created") {
+      const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "";
+      await notify(adminEmail, "New Christmas Circle account", "A new account has been created. Sign in to the private administrator area to review account activity. No applicant information is included in this email.");
+      return response(200, { success: true }, origin);
+    }
+
+    if (body.action === "settings") {
+      if (typeof body.chatEnabled === "boolean") {
+        await settingsRef.set({ chatEnabled: body.chatEnabled, updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: user.email || "" }, { merge: true });
+      }
+      const snapshot = await settingsRef.get();
+      return response(200, { chatEnabled: snapshot.exists ? snapshot.data().chatEnabled !== false : true }, origin);
+    }
+
+    const id = clean(body.id, 128);
+    const uid = isAdminAction ? id : user.uid;
+    if (!uid) return response(400, { error: "Application reference is required." }, origin);
+    const { ref, data } = await getApplication(db, uid);
+    const applicantUid = data.applicantUid || uid;
+    const applicantAddress = await applicantEmail(admin, applicantUid);
+    const settings = await settingsRef.get();
+    const chatEnabled = !settings.exists || settings.data().chatEnabled !== false;
+
+    if (body.action === "list_messages") {
+      if (!chatEnabled && !isAdminAction) return response(403, { error: "Messaging is currently disabled by the administrator." }, origin);
+      const snapshot = await ref.collection("messages").orderBy("createdAt", "asc").limit(100).get();
+      return response(200, { chatEnabled, messages: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate?.()?.toISOString?.() || null })) }, origin);
+    }
+
+    if (body.action === "send_message" || body.action === "admin_message") {
+      if (!chatEnabled) return response(403, { error: "Messaging is currently disabled by the administrator." }, origin);
+      const text = clean(body.message, 2000);
+      if (!text) return response(400, { error: "Write a message before sending." }, origin);
+      const fromAdmin = isAdminAction;
+      const messageRef = ref.collection("messages").doc();
+      await messageRef.create({
+        text,
+        sender: fromAdmin ? "admin" : "applicant",
+        senderEmail: fromAdmin ? (user.email || "Administrator") : (applicantAddress || ""),
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      const destination = fromAdmin ? applicantAddress : (process.env.ADMIN_NOTIFICATION_EMAIL || "");
+      await notify(destination, fromAdmin ? "A reply is waiting in your Christmas Circle account" : "New message from a Christmas Circle applicant",
+        fromAdmin ? "The campaign administrator has replied. Sign in to your applicant account to read the message." : "A user has sent a message. Sign in to the private administrator area to reply.");
+      return response(201, { success: true }, origin);
+    }
+
+    if (body.action === "request_info") {
+      const message = clean(body.message, 1500);
+      const fields = Array.isArray(body.fields) ? body.fields.slice(0, 10).map((field, index) => ({
+        id: "field_" + index,
+        label: clean(field?.label, 120),
+        required: field?.required === true,
+        type: ["text", "textarea"].includes(field?.type) ? field.type : "text"
+      })).filter(field => field.label) : [];
+      if (!message || !fields.length) return response(400, { error: "Provide an explanation and at least one requested detail." }, origin);
+      await ref.update({
+        status: "more_information_required",
+        requestedInfo: { message, fields, requestedAt: admin.firestore.FieldValue.serverTimestamp(), response: null },
+        latestUpdate: message,
+        timeline: admin.firestore.FieldValue.arrayUnion({ title: "More information requested", message, dateLabel: new Date().toISOString(), actor: user.email || "Administrator" }),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      await notify(applicantAddress, "More information is needed for your Christmas Circle application", "The campaign administrator has requested additional information. Sign in to your account to read the request and submit your response.");
+      return response(200, { success: true }, origin);
+    }
+
+    if (body.action === "submit_info") {
+      const answers = body.answers && typeof body.answers === "object" ? body.answers : {};
+      const request = data.requestedInfo;
+      if (!request || data.status !== "more_information_required" || request.response) return response(409, { error: "There is no open information request for this application." }, origin);
+      const cleanAnswers = {};
+      for (const field of (request.fields || [])) {
+        const answer = clean(answers[field.id], 2000);
+        if (field.required && !answer) return response(400, { error: "Please complete: " + field.label }, origin);
+        cleanAnswers[field.id] = answer;
+      }
+      const message = "The requested additional information has been submitted.";
+      await ref.update({
+        status: "information_received",
+        "requestedInfo.response": { answers: cleanAnswers, submittedAt: admin.firestore.FieldValue.serverTimestamp() },
+        latestUpdate: message,
+        timeline: admin.firestore.FieldValue.arrayUnion({ title: "Additional information received", message, dateLabel: new Date().toISOString() }),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "Additional information submitted", "An applicant has submitted the requested information. Sign in to the private administrator area to review it.");
+      return response(200, { success: true }, origin);
+    }
+
+    if (body.action === "appeal") {
+      const text = clean(body.message, 2000);
+      if (!text) return response(400, { error: "Please explain why you are appealing the decision." }, origin);
+      let submitted = false;
+      await db.runTransaction(async transaction => {
+        const snapshot = await transaction.get(ref);
+        const current = snapshot.data() || {};
+        if (!snapshot.exists || current.status !== "not_selected" || current.appeal?.submittedAt) return;
+        transaction.update(ref, {
+          status: "appeal_submitted",
+          appeal: { message: text, submittedAt: admin.firestore.FieldValue.serverTimestamp(), decision: null },
+          latestUpdate: "Your appeal has been received and is awaiting review.",
+          timeline: admin.firestore.FieldValue.arrayUnion({ title: "Appeal submitted", message: "Your one-time appeal has been received.", dateLabel: new Date().toISOString() }),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        submitted = true;
+      });
+      if (!submitted) return response(409, { error: "An appeal is available only once after a not-selected decision." }, origin);
+      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "A Christmas Circle appeal was submitted", "An applicant has submitted their one permitted appeal. Sign in to the private administrator area to review it.");
+      return response(201, { success: true }, origin);
+    }
+
+    if (body.action === "appeal_decision") {
+      const decision = body.decision === "accepted" ? "accepted" : body.decision === "declined" ? "declined" : "";
+      const message = clean(body.message, 1000);
+      if (!decision || !message || !data.appeal?.submittedAt || data.appeal?.decision) return response(400, { error: "A pending appeal and a decision message are required." }, origin);
+      const status = decision === "accepted" ? "appeal_accepted" : "appeal_declined";
+      await ref.update({
+        status,
+        "appeal.decision": decision,
+        "appeal.decisionMessage": message,
+        "appeal.decidedAt": admin.firestore.FieldValue.serverTimestamp(),
+        latestUpdate: message,
+        timeline: admin.firestore.FieldValue.arrayUnion({ title: decision === "accepted" ? "Appeal accepted" : "Appeal declined", message, dateLabel: new Date().toISOString(), actor: user.email || "Administrator" }),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      await notify(applicantAddress, "Your Christmas Circle appeal has been reviewed", "Sign in to your applicant account to read the administrator's appeal decision.");
+      return response(200, { success: true }, origin);
+    }
+
+    return response(400, { error: "Unsupported communications action." }, origin);
+  } catch (error) {
+    console.error("Communications request error:", error.message);
+    return response(error.statusCode || 500, { error: error.statusCode ? error.message : "The communications request could not be completed." }, origin);
+  }
+};
