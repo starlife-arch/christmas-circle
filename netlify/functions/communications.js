@@ -58,8 +58,17 @@ exports.handler = async event => {
     const settingsRef = db.collection("siteSettings").doc("communications");
 
     if (body.action === "account_created") {
-      const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "";
-      await notify(adminEmail, "New Christmas Circle account", "A new account has been created. Sign in to the private administrator area to review account activity. No applicant information is included in this email.");
+      const noticeRef = db.collection("accountNotifications").doc(user.uid);
+      const shouldNotify = await db.runTransaction(async transaction => {
+        const snapshot = await transaction.get(noticeRef);
+        if (snapshot.exists) return false;
+        transaction.create(noticeRef, { createdAt: admin.firestore.FieldValue.serverTimestamp() });
+        return true;
+      });
+      if (shouldNotify) {
+        const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "";
+        await notify(adminEmail, "New Christmas Circle account", "A new account has been created. Sign in to the private administrator area to review account activity. No applicant information is included in this email.");
+      }
       return response(200, { success: true }, origin);
     }
 
