@@ -64,7 +64,10 @@ exports.handler = async event => {
       });
       const maxBytes = item.resourceType === "video" ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
       const allowedFormats = item.resourceType === "video" ? ["mp4", "mov", "webm"] : ["jpg", "jpeg", "png", "webp"];
-      if (asset.bytes > maxBytes || asset.folder !== `christmas-circle/${user.uid}` || asset.resource_type !== item.resourceType || !allowedFormats.includes(String(asset.format || "").toLowerCase())) {
+      const expectedFolder = `christmas-circle/${user.uid}`;
+      const reportedFolder = asset.asset_folder || asset.folder;
+      const belongsToApplicant = asset.public_id.startsWith(expectedPrefix) && (!reportedFolder || reportedFolder === expectedFolder);
+      if (asset.bytes > maxBytes || !belongsToApplicant || asset.resource_type !== item.resourceType || !allowedFormats.includes(String(asset.format || "").toLowerCase())) {
         return response(400, { error: "An uploaded file exceeds the allowed size or folder restrictions." }, origin);
       }
       verifiedMedia.push({
