@@ -21,7 +21,7 @@ function render(applications) {
   const a=app.applicant||{};
   const media=(app.media||[]).map((item,index)=>"<button class=\"media-view\" type=\"button\" data-media-id=\""+safe(app.id)+"\" data-media-index=\""+index+"\">View "+(item.resourceType==="video"?"video":"photo")+" "+(index+1)+"</button>").join(" ");
   const options=statuses.map(status=>"<option value=\""+status+"\" "+(app.status===status?"selected":"")+">"+labels[status]+"</option>").join("");
-  const history=(app.timeline||[]).map(item=>"<li><b>"+safe(item.title)+"</b><span>"+safe(item.message)+"</span><small>"+safe(item.dateLabel)+"</small></li>").join("");
+  const history=(app.timeline||[]).map(item=>"<li><b>"+safe(item.title)+"</b><span>"+safe(item.message)+"</span><small>"+safe(item.dateLabel)+(item.actor?" · "+safe(item.actor):"")+"</small></li>").join("");
   return "<article class=\"admin-application\" data-app-id=\""+safe(app.id)+"\">"+
    "<div class=\"admin-app-head\"><div><small>APPLICATION REFERENCE</small><h2>"+safe(app.reference)+"</h2></div><span class=\"status-pill\">"+safe(labels[app.status]||app.status)+"</span></div>"+
    "<div class=\"admin-details\"><p><b>Applicant</b>"+safe(a.name)+"</p><p><b>Email</b>"+safe(a.email)+"</p><p><b>WhatsApp</b>"+safe(a.whatsapp)+"</p><p><b>Location</b>"+safe([a.city,a.country].filter(Boolean).join(", "))+"</p><p><b>Submitted</b>"+safe(app.submittedAt||"Date unavailable")+"</p><p><b>Contact preference</b>"+safe(a.contact)+"</p></div>"+
