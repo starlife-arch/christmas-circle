@@ -31,7 +31,10 @@ exports.handler = async event => {
       giftWish: clean(body.giftWish, 100),
       giftReason: clean(body.giftReason, 2000),
       tripPreferences: clean(body.tripPreferences, 1500),
-      payoutPreference: clean(body.payoutPreference, 100)
+      payoutPreference: clean(body.payoutPreference, 100),
+      dateVaultAwareness: clean(body.dateVaultAwareness, 40),
+      dateVaultDiscovery: clean(body.dateVaultDiscovery, 80),
+      dateVaultMembership: clean(body.dateVaultMembership, 40)
     };
     if (!applicant.name || !applicant.email || !applicant.country || !applicant.whatsapp || !applicant.city || !applicant.contact || !applicant.howBecameFriends || !applicant.memorableExperience || !applicant.whyConsider || !validEmail(applicant.email) || applicant.email !== String(user.email || "").toLowerCase()) {
       return response(400, { error: "Complete all required fields and use the email address on your verified account." }, origin);

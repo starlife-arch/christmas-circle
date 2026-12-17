@@ -50,6 +50,7 @@
     since:value("since"),howBecameFriends:value("howBecameFriends"),howStayInTouch:value("howStayInTouch"),
     memorableExperience:value("memorableExperience"),whyConsider:value("whyConsider"),memoriesDescription:value("memoriesDescription"),
     giftWish:value("giftWish"),giftReason:value("giftReason"),tripPreferences:value("tripPreferences"),payoutPreference:value("payoutPreference"),
+    dateVaultAwareness:value("dateVaultAwareness"),dateVaultDiscovery:value("dateVaultDiscovery"),dateVaultMembership:value("dateVaultMembership"),
     adultConfirmed:document.getElementById("adult-confirm").checked,
     mediaPermissionConfirmed:document.getElementById("full-length-confirm").checked,
     privacyAccepted:document.getElementById("privacy-accepted").checked&&document.getElementById("truth-confirm").checked,

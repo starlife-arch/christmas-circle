@@ -23,3 +23,10 @@
 .portrait-overlay{padding:24px 16px 20px;background:linear-gradient(transparent,rgba(5,35,26,.82));gap:5px}
 .portrait-overlay strong{font:500 29px/1.15 var(--serif);letter-spacing:5px}
 .portrait-overlay small{font:600 8px/1.4 var(--sans);letter-spacing:2.5px;white-space:normal}
+
+/* Improve footer link contrast and partner/contact readability */
+.foot>small{color:#d8e5dc;font-size:10px;line-height:1.8}
+.foot>small a{color:#f3d99c;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;font-weight:700}
+.foot>small a:hover,.foot>small a:focus{color:#fff;text-decoration-thickness:2px}
+.partner-credit{color:#e6d5aa!important}
+.datevault-note a{color:var(--g);font-weight:700;text-decoration:underline}
