@@ -106,6 +106,10 @@ exports.handler = async event => {
       submittedAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
+    await Promise.all([
+      notifyEmail(applicant.email, "Your Christmas Circle application was received", "Your application "+reference+" has been received. Sign in to your account to follow its progress. No payment is required."),
+      notifyEmail(process.env.ADMIN_NOTIFICATION_EMAIL || "", "New Christmas Circle application", "A new application has been submitted. Sign in to the private administrator area to review it. Applicant details and uploaded media are not included in this email.")
+    ]);
     return response(201, { success: true, reference, status: "submitted" }, origin);
   } catch (error) {
     console.error("Application submission error:", error.message);
