@@ -42,10 +42,7 @@ function render(applications) {
  }).join("");
 }
 function requestedFields(form){
- const fields=requestedFields(form);if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});
-   }else{await api("update",{id:card.dataset.appId,status,message:form.elements.message.value});}
-  }
-  else if(form.matches(".request-info-form")){const fields=form.elements.fields.value.split("\n").map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});}
+ const fields=requestedFields(form);if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});;}
   else if(form.matches(".appeal-decision-form")){await communications("appeal_decision",{id:card.dataset.appId,decision:form.elements.decision.value,message:form.elements.message.value});}
   else if(form.matches(".admin-message-form")){await communications("admin_message",{id:card.dataset.appId,message:form.elements.message.value});}
   form.reset();note.textContent="Saved successfully.";await loadApplications();
