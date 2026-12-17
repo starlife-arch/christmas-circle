@@ -147,8 +147,9 @@ exports.handler = async event => {
       const media = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
       const verifiedMedia = [];
       for (const item of media) {
-        if (!item || typeof item.publicId !== "string" || !["image", "video"].includes(item.resourceType) || !item.publicId.startsWith("christmas-circle/" + applicantUid + "/")) {
-          return response(400, { error: "An uploaded file does not belong to this account." }, origin);
+        const requestedField = (request.fields || []).find(field => field.id === clean(item?.fieldId, 80) && field.type === "file");
+        if (!item || !requestedField || requestedField.mediaType !== item.resourceType || typeof item.publicId !== "string" || !["image", "video"].includes(item.resourceType) || !item.publicId.startsWith("christmas-circle/" + applicantUid + "/")) {
+          return response(400, { error: "An uploaded file does not match a requested media field or does not belong to this account." }, origin);
         }
         const asset = await cloudinary.api.resource(item.publicId, { resource_type: item.resourceType, type: "authenticated" });
         const maxBytes = item.resourceType === "video" ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
