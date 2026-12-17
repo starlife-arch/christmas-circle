@@ -52,7 +52,7 @@ exports.handler = async event => {
         const timeline = Array.isArray(data.timeline) ? data.timeline.slice(-49) : [];
         const dateLabel = new Date().toISOString();
         const title = status.replaceAll("_", " ").replace(/\b\w/g, char => char.toUpperCase());
-        timeline.push({ title, message, dateLabel });
+        timeline.push({ title, message, dateLabel, actor: user.email || "Authorised administrator" });
         transaction.update(ref, {
           status,
           timeline,
