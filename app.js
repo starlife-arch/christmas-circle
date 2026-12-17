@@ -1,0 +1,8 @@
+(() => {
+ const form=document.getElementById("application"); if(!form)return;
+ const steps=[...document.querySelectorAll(".form-step")],tabs=[...document.querySelectorAll(".tabs span")];
+ const count=document.getElementById("count"),progress=document.getElementById("progress"),back=document.getElementById("back"),next=document.getElementById("next");let current=0;
+ function show(n){current=Math.max(0,Math.min(n,steps.length-1));steps.forEach((s,i)=>s.classList.toggle("active",i===current));tabs.forEach((t,i)=>t.classList.toggle("active",i===current));count.textContent="STEP "+(current+1)+" OF "+steps.length;progress.style.width=((current+1)/steps.length*100)+"%";back.disabled=current===0;next.textContent=current===steps.length-1?"Preview complete ✓":"Continue →";}
+ function valid(){for(const f of steps[current].querySelectorAll("[required]")){if((f.type==="checkbox"&&!f.checked)||(f.type!=="checkbox"&&!f.value.trim())){f.focus();f.reportValidity();return false;}}return true;}
+ back.addEventListener("click",()=>show(current-1));next.addEventListener("click",()=>{if(current<steps.length-1){if(valid())show(current+1);}else alert("This is a preview only. Applications are not open and no information has been sent or saved. Secure submission and official campaign terms must be configured before launch.");});tabs.forEach((t,i)=>t.addEventListener("click",()=>{if(i<=current)show(i);}));form.addEventListener("submit",e=>e.preventDefault());show(0);
+})();
