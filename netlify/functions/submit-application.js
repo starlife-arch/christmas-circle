@@ -8,6 +8,7 @@ exports.handler = async event => {
   const origin = allowedOrigin(event);
   const guard = methodGuard(event, origin);
   if (guard) return guard;
+  if (process.env.APPLICATIONS_ENABLED !== "true") return response(503, { error: "Applications are not open yet." }, origin);
   try {
     const user = await requireApplicant(event);
     const body = JSON.parse(event.body || "{}");
@@ -46,10 +47,13 @@ exports.handler = async event => {
     }
     const { admin, cloudinary } = configureServices();
     const verifiedMedia = [];
+    const seenPublicIds = new Set();
     for (const item of media) {
       if (!item || typeof item.publicId !== "string" || !["image", "video"].includes(item.resourceType) || !["required-photo", "optional"].includes(item.purpose) || (item.purpose === "required-photo" && item.resourceType !== "image")) {
         return response(400, { error: "One or more uploaded files are invalid." }, origin);
       }
+      if (seenPublicIds.has(item.publicId)) return response(400, { error: "Duplicate media files are not allowed." }, origin);
+      seenPublicIds.add(item.publicId);
       const expectedPrefix = `christmas-circle/${user.uid}/`;
       if (!item.publicId.startsWith(expectedPrefix) || item.publicId.length > 400) {
         return response(400, { error: "One or more uploaded files do not belong to your account." }, origin);
