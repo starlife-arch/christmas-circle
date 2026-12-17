@@ -35,11 +35,17 @@ function render(applications) {
    "<div class=\"admin-media\"><b>Private uploads</b><div>"+(media||"No uploaded media")+"</div><div class=\"private-preview\" aria-live=\"polite\"></div></div>"+
    "<form class=\"admin-update-form\"><label>Application status<select name=\"status\">"+options+"</select></label><label>Message to applicant<textarea name=\"message\" rows=\"2\" maxlength=\"500\" required placeholder=\"Write a clear progress update…\"></textarea></label><button class=\"next\" type=\"submit\">Save update →</button><p class=\"auth-message\" role=\"status\"></p></form>"+
    (app.requestedInfo?.response?"<section class=\"communication-panel\"><h3>Additional information received</h3>"+Object.entries(app.requestedInfo.response.answers||{}).map(([key,value])=>"<p><b>"+safe(key)+"</b>: "+safe(value)+"</p>").join("")+"<p>Additional media uploaded: "+((app.requestedInfo.response.media||[]).length)+"</p></section>":"")+
-   "<section class=\"admin-communications\"><h3>Request additional information</h3><form class=\"request-info-form\" hidden><label>Explain exactly what is needed<textarea name=\"message\" maxlength=\"1500\" required placeholder=\"Explain why more information is needed and what the applicant should provide.\"></textarea></label><label>Requested fields <small>ONE FIELD PER LINE · USE Photo: OR Video: FOR UPLOADS</small><textarea name=\"fields\" rows=\"3\" required placeholder=\"Explain what detail is missing\nPhoto: Upload a recent photo\nVideo: Upload a short video\nAny other information needed\"></textarea></label><button class=\"next\" type=\"submit\">Send information request</button><p class=\"auth-message\" role=\"status\"></p></form>"+
+   "<section class=\"admin-communications\"><h3>Request additional information</h3><form class=\"request-info-form\" hidden><label>Explain exactly what is needed<textarea name=\"message\" maxlength=\"1500\" required placeholder=\"Explain why more information is needed and what the applicant should provide.\"></textarea></label><label>Requested written information <small>Optional · one item per line</small><textarea name=\"fields\" rows=\"3\" placeholder=\"For example: Explain what detail is missing\"></textarea></label><fieldset class=\"requested-upload-options\"><legend>Also request uploads</legend><label><input type=\"checkbox\" name=\"requestPhoto\"> Photo upload</label><label><input type=\"checkbox\" name=\"requestVideo\"> Video upload</label><small>Selected upload controls will appear in the applicant’s follow-up form.</small></fieldset><button class=\"next\" type=\"submit\">Send information request</button><p class=\"auth-message\" role=\"status\"></p></form>"+
    (app.appeal?"<h3>Appeal submitted</h3><p>"+safe(app.appeal.message)+"</p>"+(app.appeal.decision?"<p>Decision: "+safe(app.appeal.decision)+"</p>":"<form class=\"appeal-decision-form\"><label>Decision<select name=\"decision\"><option value=\"accepted\">Accept appeal</option><option value=\"declined\">Decline appeal</option></select></label><label>Message to applicant<textarea name=\"message\" required maxlength=\"1000\"></textarea></label><button class=\"next\" type=\"submit\">Save appeal decision</button><p class=\"auth-message\" role=\"status\"></p></form>"):"")+
    "<h3>Private messages</h3><div class=\"admin-message-thread\" data-admin-thread>Loading messages…</div><form class=\"admin-message-form\"><label>Reply to applicant<textarea name=\"message\" rows=\"2\" maxlength=\"2000\" required></textarea></label><button class=\"next\" type=\"submit\">Send reply</button><p class=\"auth-message\" role=\"status\"></p></form></section>"+
    "<details class=\"admin-history\"><summary>Review history</summary><ul>"+history+"</ul></details></article>";
  }).join("");
+}
+function requestedFields(form){
+ const fields=form.elements.fields.value.split(String.fromCharCode(10)).map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});
+ if(form.elements.requestPhoto.checked)fields.push({label:"Upload a photo",required:true,type:"file",mediaType:"image"});
+ if(form.elements.requestVideo.checked)fields.push({label:"Upload a video",required:true,type:"file",mediaType:"video"});
+ return fields.slice(0,10);
 }
 async function loadThread(card){
  const host=card.querySelector("[data-admin-thread]");
@@ -70,12 +76,13 @@ $("admin-list").addEventListener("submit",async event=>{
    const status=form.elements.status.value;
    if(status==="more_information_required"){
     const requestForm=card.querySelector(".request-info-form");
-    if(!requestForm||!requestForm.elements.fields.value.trim()||!requestForm.elements.message.value.trim())throw new Error("Complete the additional-information request form that appeared below.");
-    const fields=requestForm.elements.fields.value.split("\n").map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});
+    if(!requestForm||(!requestForm.elements.fields.value.trim()&&!requestForm.elements.requestPhoto.checked&&!requestForm.elements.requestVideo.checked)||!requestForm.elements.message.value.trim())throw new Error("Complete the request explanation and add written information or select a media upload.");
+    const fields=requestedFields(requestForm);
+    if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");
     await communications("request_info",{id:card.dataset.appId,message:requestForm.elements.message.value,fields});
    }else{await api("update",{id:card.dataset.appId,status,message:form.elements.message.value});}
   }
-  else if(form.matches(".request-info-form")){const fields=form.elements.fields.value.split("\n").map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});}
+  else if(form.matches(".request-info-form")){const fields=requestedFields(form);if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");await communications("request_info",{id:card.dataset.appId,message:form.elements.message.value,fields});}
   else if(form.matches(".appeal-decision-form")){await communications("appeal_decision",{id:card.dataset.appId,decision:form.elements.decision.value,message:form.elements.message.value});}
   else if(form.matches(".admin-message-form")){await communications("admin_message",{id:card.dataset.appId,message:form.elements.message.value});}
   form.reset();note.textContent="Saved successfully.";await loadApplications();
