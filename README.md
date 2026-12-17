@@ -56,3 +56,12 @@ The browser form now uses verified Firebase accounts, signed Cloudinary uploads 
 ### Launch gate
 
 Keep `APPLICATIONS_ENABLED` unset or `false`. Before changing it to `true`, verify all Firebase and Cloudinary secrets, the exact allowed origins, the administrator custom claim, the published campaign terms and privacy notice, media retention/deletion rules, abuse controls, and the full applicant/admin flows on a private deploy preview. The admin page being present does not mean the campaign is ready to launch.
+
+### Granting the first administrator
+
+1. Create the intended administrator account through the normal Firebase sign-up flow and verify its email.
+2. On a trusted computer or private Cloud Shell session, set the four environment variables `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, and `ADMIN_EMAIL`. Use the service-account credentials privately; never commit them or paste them into a chat.
+3. Install dependencies with `npm install`, then run `npm run grant-admin`. The script only grants the administrator claim to an existing account matching `ADMIN_EMAIL`; it does not create accounts.
+4. Sign out of the website and sign in again so Firebase refreshes the account's custom claim.
+
+Only a trusted project owner should run this command. Keep the administrator account secure and do not share its password. If administrator access must be revoked, remove the `admin` custom claim using a trusted Admin SDK environment.
