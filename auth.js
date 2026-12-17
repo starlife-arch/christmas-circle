@@ -100,7 +100,7 @@ function renderApplications(snapshot){
   const progress=status==="not_selected"?100:Math.max(1,steps.indexOf(status)+1)*25;
   const request=data.requestedInfo;
   const requestForm=status==="more_information_required"&&request&&!request.response?
-   '<section class="communication-panel"><h4>Additional information requested</h4><p>'+safeText(request.message)+'</p><form data-submit-info>'+((request.fields||[]).map(field=>'<label>'+safeText(field.label)+(field.required?' *':'')+(field.type==="textarea"?'<textarea name="'+safeText(field.id)+'" '+(field.required?'required':'')+'></textarea>':field.type==="file"?'<input type="file" name="'+safeText(field.id)+'" data-media-type="'+safeText(field.mediaType||"image")+'" accept="'+(field.mediaType==="video"?"video/mp4,video/quicktime,video/webm":"image/jpeg,image/png,image/webp")+'" '+(field.required?'required':'')+'>':'<input name="'+safeText(field.id)+'" '+(field.required?'required':'')+'>')+'</label>').join(""))+'<button class="next" type="submit">Submit requested information</button><p class="auth-message" role="status"></p></form></section>' : "";
+   '<section class="communication-panel follow-up-form"><div class="eyebrow">ACTION REQUIRED</div><h4>Additional information requested</h4><p>'+safeText(request.message)+'</p><p>Please complete the form below and submit your response. Only the requested details are needed; you do not need to create a new account or start a new application.</p><form data-submit-info>'+((request.fields||[]).map(field=>'<label>'+safeText(field.label)+(field.required?' *':'')+(field.type==="textarea"?'<textarea name="'+safeText(field.id)+'" rows="3" '+(field.required?'required':'')+'></textarea>':field.type==="file"?'<input type="file" name="'+safeText(field.id)+'" data-media-type="'+safeText(field.mediaType||"image")+'" accept="'+(field.mediaType==="video"?"video/mp4,video/quicktime,video/webm":"image/jpeg,image/png,image/webp")+'" '+(field.mediaType==="image"?'multiple':'')+' '+(field.required?'required':'')+'>':'<input name="'+safeText(field.id)+'" '+(field.required?'required':'')+'>')+'</label>').join(""))+'<button class="next" type="submit">Submit additional information →</button><p class="auth-message" role="status"></p></form></section>' : "";
   const appealForm=status==="not_selected"&&!data.appeal?
    '<section class="communication-panel"><h4>Appeal this decision</h4><p>You may submit one appeal explaining why you would like the decision reconsidered.</p><form data-appeal><label>Your appeal<textarea name="message" rows="4" maxlength="2000" required></textarea></label><button class="next" type="submit">Submit my one appeal</button><p class="auth-message" role="status"></p></form></section>' : "";
   const appealStatus=data.appeal?'<section class="communication-panel"><h4>Appeal status</h4><p>'+safeText(data.appeal.decisionMessage|| (data.appeal.decision?"Your appeal has been reviewed.":"Your one-time appeal has been received and is awaiting review."))+'</p></section>':"";
@@ -139,7 +139,7 @@ document.getElementById("application-list").addEventListener("submit",async even
   else if(form.matches("[data-submit-info]")){
    action="submit_info";values.answers={};values.media=[];
    for(const field of [...form.elements].filter(el=>el.name)){
-    if(field.type==="file"){if(field.files?.[0])values.media.push(await uploadRequestedFile(field.files[0],auth.currentUser,field.name));}
+    if(field.type==="file"){for(const file of [...(field.files||[])])values.media.push(await uploadRequestedFile(file,auth.currentUser,field.name));}
     else values.answers[field.name]=field.value;
    }
   }
@@ -147,6 +147,7 @@ document.getElementById("application-list").addEventListener("submit",async even
   await communication(auth.currentUser,action,values);
   note.textContent="Submitted successfully.";
   if(form.matches("[data-send-message]"))form.reset();
+  if(form.matches("[data-submit-info]"))note.textContent="Your additional information has been submitted. The campaign team has been notified.";
   const q=query(collection(db,"applications"),where("applicantUid","==",auth.currentUser.uid));
   // Firestore listener refreshes the card; reload the message thread immediately as well.
   if(form.matches("[data-send-message]"))await loadMessages(auth.currentUser,card);
