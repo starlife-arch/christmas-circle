@@ -40,13 +40,14 @@ exports.handler = async event => {
     }
     const media = Array.isArray(body.media) ? body.media : [];
     const requiredPhotos = media.filter(item => item && item.purpose === "required-photo" && item.resourceType === "image");
-    if (requiredPhotos.length < 3 || requiredPhotos.length > 12 || media.length > 20) {
+    const distinctRequiredPhotos = new Set(requiredPhotos.map(item => item.publicId));
+    if (distinctRequiredPhotos.size < 3 || distinctRequiredPhotos.size > 12 || media.length > 20) {
       return response(400, { error: "Upload at least three required photographs. The total media limit is 20 files." }, origin);
     }
     const { admin, cloudinary } = configureServices();
     const verifiedMedia = [];
     for (const item of media) {
-      if (!item || typeof item.publicId !== "string" || !["image", "video"].includes(item.resourceType)) {
+      if (!item || typeof item.publicId !== "string" || !["image", "video"].includes(item.resourceType) || !["required-photo", "optional"].includes(item.purpose) || (item.purpose === "required-photo" && item.resourceType !== "image")) {
         return response(400, { error: "One or more uploaded files are invalid." }, origin);
       }
       const expectedPrefix = `christmas-circle/${user.uid}/`;
@@ -58,7 +59,8 @@ exports.handler = async event => {
         type: "authenticated"
       });
       const maxBytes = item.resourceType === "video" ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
-      if (asset.bytes > maxBytes || asset.folder !== `christmas-circle/${user.uid}`) {
+      const allowedFormats = item.resourceType === "video" ? ["mp4", "mov", "webm"] : ["jpg", "jpeg", "png", "webp"];
+      if (asset.bytes > maxBytes || asset.folder !== `christmas-circle/${user.uid}` || asset.resource_type !== item.resourceType || !allowedFormats.includes(String(asset.format || "").toLowerCase())) {
         return response(400, { error: "An uploaded file exceeds the allowed size or folder restrictions." }, origin);
       }
       verifiedMedia.push({
@@ -69,7 +71,7 @@ exports.handler = async event => {
         purpose: item.purpose === "required-photo" ? "required-photo" : "optional"
       });
     }
-    if (verifiedMedia.filter(item => item.purpose === "required-photo" && item.resourceType === "image").length < 3) {
+    if (new Set(verifiedMedia.filter(item => item.purpose === "required-photo" && item.resourceType === "image").map(item => item.publicId)).size < 3) {
       return response(400, { error: "At least three verified photographs are required." }, origin);
     }
     const db = admin.firestore();
