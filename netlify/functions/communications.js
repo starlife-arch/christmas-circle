@@ -147,10 +147,10 @@ exports.handler = async event => {
         if (asset.public_id !== item.publicId || asset.resource_type !== item.resourceType || asset.bytes > maxBytes || !formats.includes(String(asset.format).toLowerCase())) {
           return response(400, { error: "An uploaded file failed security validation." }, origin);
         }
-        verifiedMedia.push({ publicId: asset.public_id, resourceType: item.resourceType, format: asset.format, bytes: asset.bytes, purpose: "additional-info" });
+        verifiedMedia.push({ fieldId: clean(item.fieldId, 80), publicId: asset.public_id, resourceType: item.resourceType, format: asset.format, bytes: asset.bytes, purpose: "additional-info" });
       }
       for (const field of (request.fields || []).filter(field => field.type === "file" && field.required)) {
-        if (!verifiedMedia.some(item => item.resourceType === field.mediaType)) return response(400, { error: "Please upload the requested " + field.mediaType + " for: " + field.label }, origin);
+        if (!verifiedMedia.some(item => item.fieldId === field.id && item.resourceType === field.mediaType)) return response(400, { error: "Please upload the requested " + field.mediaType + " for: " + field.label }, origin);
       }
       const message = "The requested additional information has been submitted.";
       const updates = {
