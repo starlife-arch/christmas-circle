@@ -1,6 +1,6 @@
 // Firebase web app configuration. These values identify your Firebase project;
 // they are not server secrets. Never place Admin SDK private keys in this file.
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyB9hx8Ogzx6nMbTefw8rYwZ6aXbfZyTP7w",
   authDomain: "christmas-circle-668ea.firebaseapp.com",
   projectId: "christmas-circle-668ea",
