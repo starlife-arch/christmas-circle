@@ -42,7 +42,7 @@ exports.handler = async event => {
   if (guard) return guard;
   try {
     const body = JSON.parse(event.body || "{}");
-    const isAdminAction = ["settings", "request_info", "appeal_decision", "admin_message", "admin_account_event"].includes(body.action);
+    const isAdminAction = ["settings", "request_info", "appeal_decision", "admin_message", "admin_list_messages", "admin_account_event"].includes(body.action);
     const user = isAdminAction ? await requireAdmin(event) : await requireApplicant(event);
     const { admin } = configureServices();
     const db = admin.firestore();
@@ -71,7 +71,7 @@ exports.handler = async event => {
     const settings = await settingsRef.get();
     const chatEnabled = !settings.exists || settings.data().chatEnabled !== false;
 
-    if (body.action === "list_messages") {
+    if (body.action === "list_messages" || body.action === "admin_list_messages") {
       if (!chatEnabled && !isAdminAction) return response(403, { error: "Messaging is currently disabled by the administrator." }, origin);
       const snapshot = await ref.collection("messages").orderBy("createdAt", "asc").limit(100).get();
       return response(200, { chatEnabled, messages: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate?.()?.toISOString?.() || null })) }, origin);
