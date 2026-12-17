@@ -81,7 +81,7 @@ document.getElementById("resend-verification").addEventListener("click",async()=
  catch(error){message("dashboard-message",friendlyError(error),true);}
 });
 function safeText(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
-const labels={draft:"Draft",submitted:"Submitted",under_review:"Under review",more_information_required:"More information required",shortlisted:"Shortlisted",selected:"Selected",not_selected:"Not selected"};
+const labels={draft:"Draft",submitted:"Submitted",under_review:"Under review",more_information_required:"More information required",information_received:"Information received",shortlisted:"Shortlisted",selected:"Selected",not_selected:"Not selected",appeal_submitted:"Appeal submitted",appeal_accepted:"Appeal accepted",appeal_declined:"Appeal declined"};
 async function communication(user, action, values={}) {
  const token=await user.getIdToken(true);
  const response=await fetch("/.netlify/functions/communications",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({action,...values})});
