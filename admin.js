@@ -42,7 +42,7 @@ function render(applications) {
  }).join("");
 }
 function requestedFields(form){
- const fields=form.elements.fields.value.split("\\n").map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});
+ const fields=form.elements.fields.value.split(String.fromCharCode(10)).map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});
  if(form.elements.requestPhoto.checked)fields.push({label:"Upload a photo",required:true,type:"file",mediaType:"image"});
  if(form.elements.requestVideo.checked)fields.push({label:"Upload a video",required:true,type:"file",mediaType:"video"});
  return fields.slice(0,10);
