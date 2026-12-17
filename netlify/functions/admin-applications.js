@@ -90,7 +90,7 @@ exports.handler = async event => {
     if (body.action === "media") {
       const id = clean(body.id, 128);
       const index = Number(body.index);
-      if (!id || !Number.isInteger(index) || index < 0 || index > 19) {
+      if (!id || !Number.isInteger(index) || index < 0 || index > 29) {
         return response(400, { error: "Invalid media request." }, origin);
       }
       const snapshot = await db.collection("applications").doc(id).get();
