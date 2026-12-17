@@ -10,7 +10,7 @@ exports.handler = async event => {
     const body = JSON.parse(event.body || "{}");
     const resourceType = body.resourceType === "video" ? "video" : "image";
     const isRequiredPhoto = body.purpose === "required-photo";
-    if (!["required-photo", "optional"].includes(body.purpose)) {
+    if (!["required-photo", "optional", "additional-info"].includes(body.purpose)) {
       return response(400, { error: "Unsupported upload purpose." }, origin);
     }
     if (body.resourceType && !["image", "video"].includes(body.resourceType)) {

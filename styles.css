@@ -68,3 +68,21 @@
   .gift-photo{min-height:270px}
   .gift-photo p{font-size:10px}
 }
+
+/* Applicant communications, information requests and appeals */
+.communication-panel,.admin-communications{margin-top:20px;padding:17px;background:#f8f8f3;border:1px solid var(--line)}
+.communication-panel h4,.admin-communications h3{font:500 17px var(--serif);color:var(--g);margin:0 0 10px}
+.communication-panel>p,.admin-communications>p{font-size:10px;line-height:1.7;color:#68766d}
+.message-thread,.admin-message-thread{max-height:260px;overflow:auto;padding:10px;background:#fff;border:1px solid var(--line);margin:12px 0}
+.message-bubble{padding:10px;margin:0 0 8px;background:#f1f2ec;border-radius:4px}
+.message-bubble.mine{background:#edf5ef}
+.message-bubble b,.message-bubble span,.message-bubble small{display:block;font-size:9px;line-height:1.6}
+.message-bubble b{color:var(--g)}
+.message-bubble span{color:#34453b;white-space:pre-wrap}
+.message-bubble small{color:#89938b;margin-top:4px}
+.admin-communications h3{margin-top:20px}
+.admin-communications label{margin:12px 0}
+.admin-communications textarea{min-height:62px}
+.admin-message-thread p{font-size:10px;line-height:1.6;border-bottom:1px solid var(--line);padding-bottom:8px}
+.admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+@media(max-width:650px){.communication-panel,.admin-communications{padding:13px}.admin-toolbar>div:last-child{display:flex;gap:6px;flex-wrap:wrap}}

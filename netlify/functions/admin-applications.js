@@ -1,7 +1,22 @@
 const { configureServices, response, allowedOrigin, requireAdmin, methodGuard } = require("./utils");
 
-const statuses = new Set(["submitted", "under_review", "more_information_required", "shortlisted", "selected", "not_selected"]);
+const statuses = new Set(["submitted", "under_review", "more_information_required", "information_received", "shortlisted", "selected", "not_selected", "appeal_submitted", "appeal_accepted", "appeal_declined"]);
 const clean = (value, max = 500) => typeof value === "string" ? value.trim().slice(0, max) : "";
+async function notifyApplicant(email, reference, status) {
+  if (!email || !process.env.BREVO_API_KEY || !process.env.EMAIL_FROM_ADDRESS) return;
+  try {
+    await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "accept": "application/json", "api-key": process.env.BREVO_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({
+        sender: { name: process.env.EMAIL_FROM_NAME || "The Christmas Circle", email: process.env.EMAIL_FROM_ADDRESS },
+        to: [{ email }],
+        subject: "Your Christmas Circle application has been updated",
+        textContent: "The status of application " + reference + " is now " + status.replaceAll("_", " ") + ". Sign in to your account to read the latest update."
+      })
+    });
+  } catch (error) { console.error("Status notification email error:", error.message); }
+}
 
 exports.handler = async event => {
   const origin = allowedOrigin(event);
@@ -24,6 +39,8 @@ exports.handler = async event => {
           status: data.status || "submitted",
           timeline: Array.isArray(data.timeline) ? data.timeline : [],
           latestUpdate: data.latestUpdate || "",
+          requestedInfo: data.requestedInfo || null,
+          appeal: data.appeal || null,
           submittedAt: data.submittedAt?.toDate?.()?.toISOString?.() || null,
           media: Array.isArray(data.media) ? data.media.map(item => ({
             publicId: item.publicId,
@@ -62,13 +79,18 @@ exports.handler = async event => {
         return true;
       });
       if (!result) return response(404, { error: "Application not found." }, origin);
+      try {
+        const updated = (await ref.get()).data();
+        const applicantUser = await admin.auth().getUser(updated.applicantUid);
+        await notifyApplicant(applicantUser.email, updated.reference || id, status);
+      } catch (emailError) { console.error("Applicant status notification skipped:", emailError.message); }
       return response(200, { success: true }, origin);
     }
 
     if (body.action === "media") {
       const id = clean(body.id, 128);
       const index = Number(body.index);
-      if (!id || !Number.isInteger(index) || index < 0 || index > 19) {
+      if (!id || !Number.isInteger(index) || index < 0 || index > 29) {
         return response(400, { error: "Invalid media request." }, origin);
       }
       const snapshot = await db.collection("applications").doc(id).get();
