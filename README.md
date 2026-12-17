@@ -65,3 +65,28 @@ Keep `APPLICATIONS_ENABLED` unset or `false`. Before changing it to `true`, veri
 4. Sign out of the website and sign in again so Firebase refreshes the account's custom claim.
 
 Only a trusted project owner should run this command. Keep the administrator account secure and do not share its password. If administrator access must be revoked, remove the `admin` custom claim using a trusted Admin SDK environment.
+
+## Applicant communications, follow-up requests and appeals
+
+The communications feature adds:
+- Email alerts for new accounts, submitted applications, status updates, information requests, applicant replies, and appeals.
+- Private applicant-to-admin messaging, with a global administrator switch to disable or re-enable chat.
+- Administrator-authored follow-up requests with written questions and requested photo/video uploads.
+- A single appeal after a "Not selected" decision. The backend enforces the one-appeal limit transactionally.
+- Private message storage under each application. Email alerts contain no application answers, personal contact details, or media.
+
+### Additional Netlify environment variables
+
+Set these in the Netlify site's production environment (never commit actual values):
+- `BREVO_API_KEY`: Brevo transactional email API key.
+- `EMAIL_FROM_ADDRESS`: a verified sender address in Brevo.
+- `EMAIL_FROM_NAME`: optional sender display name; defaults to The Christmas Circle.
+- `ADMIN_NOTIFICATION_EMAIL`: administrator inbox for account, application, reply, follow-up and appeal alerts.
+
+If the Brevo variables are not configured, the application and messaging workflows still save to Firestore, but email alerts are skipped. Configure and test email delivery before opening applications.
+
+The new endpoint is `/.netlify/functions/communications`. It verifies Firebase ID tokens and administrator custom claims server-side. Do not loosen Firestore rules to allow client-side writes to applications, messages, requests or appeals.
+
+### Launch and testing
+
+Keep `APPLICATIONS_ENABLED=false` until the administrator has tested account alerts, application-submission alerts, status emails, information requests (including private media), messaging, chat disable/enable, and the one-time appeal workflow. Verify that a second appeal is rejected. Confirm the published Privacy Notice explains retention and deletion of applicant media and messages.
