@@ -9,5 +9,8 @@
   "dependencies": {
     "cloudinary": "^2.7.0",
     "firebase-admin": "^13.5.0"
+  },
+  "scripts": {
+    "grant-admin": "node scripts/grant-admin.js"
   }
 }
