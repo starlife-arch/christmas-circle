@@ -3,7 +3,7 @@ const { configureServices, response, allowedOrigin, requireApplicant, methodGuar
 const { sendBrandedEmail } = require("./email-template");
 
 const clean = (value, max = 3000) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const validEmail = value => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 async function notifyEmail(to, subject, text, reference = "", buttonUrl = "https://christmas-circle.netlify.app/#account") {
   if (!to) return false;
@@ -36,9 +36,11 @@ exports.handler = async event => {
       return response(400, { error: "Please accept the privacy notice and confirm the photograph permissions before submitting." }, origin);
     }
 
-    const applicantEmail = clean(body.email, 254).toLowerCase();
-    if (!validEmail(applicantEmail) || applicantEmail !== String(user.email || "").toLowerCase()) {
-      return response(400, { error: "The application email must match your verified sign-in email." }, origin);
+    // The verified Firebase token is the source of truth for the applicant email.
+    // Do not reject a valid signed-in applicant because a stale form field differs.
+    const applicantEmail = clean(user.email, 254).toLowerCase();
+    if (!validEmail(applicantEmail)) {
+      return response(400, { error: "Your verified account does not contain a valid email address. Please sign in again." }, origin);
     }
 
     const applicant = {

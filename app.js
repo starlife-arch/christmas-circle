@@ -46,7 +46,7 @@
    for(const file of videos){setMessage("Uploading friendship video…");media.push(await uploadFile(file,"optional",token));}
    const value=name=>form.elements.namedItem(name)?.value?.trim()||"";
    const payload={
-    name:value("name"),email:value("email"),country:value("country"),whatsapp:value("whatsapp"),city:value("city"),contact:value("contact"),
+    name:value("name"),email:user.email||"",country:value("country"),whatsapp:value("whatsapp"),city:value("city"),contact:value("contact"),
     since:value("since"),howBecameFriends:value("howBecameFriends"),howStayInTouch:value("howStayInTouch"),
     memorableExperience:value("memorableExperience"),whyConsider:value("whyConsider"),memoriesDescription:value("memoriesDescription"),
     giftWish:value("giftWish"),giftReason:value("giftReason"),tripPreferences:value("tripPreferences"),payoutPreference:value("payoutPreference"),

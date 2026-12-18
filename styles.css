@@ -110,3 +110,6 @@
 .password-toggle{flex:0 0 auto;min-width:58px;padding:0 12px;border:1px solid #dfe3d9;background:#f7f8f3;color:#315544;font:600 10px var(--sans);cursor:pointer}
 .password-toggle:hover,.password-toggle:focus-visible{border-color:var(--gold);outline:2px solid #d8b66c55;outline-offset:1px}
 #auth-name-wrap[hidden]{display:none}
+
+/* Registered users: readable, responsive directory table */
+.admin-users-table-wrap{width:100%;overflow-x:auto;margin:20px 0;border:1px solid var(--line);background:#fff}.admin-users-table{width:100%;border-collapse:collapse;text-align:left;font-size:12px;min-width:690px}.admin-users-table th{background:#f2f2ea;color:var(--g);font-size:10px;letter-spacing:.5px;text-transform:uppercase;padding:14px 16px;white-space:nowrap}.admin-users-table td{padding:13px 16px;border-top:1px solid var(--line);color:#536258;vertical-align:middle}.admin-users-table tbody tr:nth-child(even){background:#fbfbf7}.admin-users-table tbody tr:hover{background:#f5f4ec}.admin-user-email{overflow-wrap:anywhere}.admin-verification{display:inline-block;border-radius:20px;padding:6px 9px;font-size:9px;font-weight:700;white-space:nowrap}.admin-verification.is-verified{background:#e8f3eb;color:#246343}.admin-verification.is-unverified{background:#f8eee6;color:#8a542d}
