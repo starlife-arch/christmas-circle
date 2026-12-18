@@ -56,10 +56,31 @@ async function loadSettings(){
  try{const data=await communications("settings");const button=$("chat-toggle");if(button){button.dataset.enabled=String(data.chatEnabled);button.textContent=data.chatEnabled?"Disable applicant chat":"Enable applicant chat";}}
  catch(error){message("admin-message",error.message,true);}
 }
-async function loadApplications(){message("admin-message","Loading applications…");try{const data=await api("list");render(data.applications||[]);message("admin-message",(data.applications||[]).length+" application(s) loaded.");$("admin-list").querySelectorAll(".admin-application").forEach(loadThread);await loadSettings();}catch(error){message("admin-message",error.message,true);}}
+async function loadApplications(){message("admin-message","Loading applications…");try{const data=await api("list");render(data.applications||[]);message("admin-message",(data.applications||[]).length+" application(s) loaded.");$("admin-list").querySelectorAll(".admin-application").forEach(loadThread);await loadSettings();}catch(error){message("admin-message",error.message,true);}} 
+let usersPageToken=null;
+function renderUsers(users,append=false){
+ const host=$("admin-users-list");
+ const rows=(users||[]).map(user=>`<article class="admin-user-row"><div><b>${safe(user.name||"Name not provided")}</b><span>${safe(user.email||"Email unavailable")}</span></div><div><small>Joined: ${safe(user.createdAt||"Unavailable")}</small><small>${user.emailVerified?"Email verified":"Email not verified"}</small></div></article>`).join("");
+ if(!append)host.innerHTML="";
+ if(rows)host.insertAdjacentHTML("beforeend",rows);
+ if(!append&&!rows)host.innerHTML='<div class="empty-state">No registered accounts found.</div>';
+}
+async function loadUsers(append=false){
+ message("admin-message","Loading registered accounts…");
+ $("admin-list-panel").hidden=true;$("admin-users-panel").hidden=false;
+ try{
+  const data=await api("users",append&&usersPageToken?{pageToken:usersPageToken}:{});
+  renderUsers(data.users||[],append);usersPageToken=data.nextPageToken||null;
+  $("admin-users-more").hidden=!usersPageToken;
+  message("admin-message","Registered accounts loaded. Only account names, email addresses and verification status are shown.");
+ }catch(error){message("admin-message",error.message,true);}
+}
 $("admin-login-form").addEventListener("submit",async event=>{event.preventDefault();if(!auth)return;const button=event.currentTarget.querySelector("button");button.disabled=true;try{await signInWithEmailAndPassword(auth,$("admin-email").value.trim(),$("admin-password").value);}catch(error){message("admin-login-message",error.code==="auth/too-many-requests"?"Too many attempts. Please wait and try again.":"Sign-in failed. Check your details or administrator access.",true);}finally{button.disabled=false;}});
 if (auth) onAuthStateChanged(auth,async user=>{$("admin-login").hidden=!!user;$("admin-dashboard").hidden=!user;activeUser=user;if(!user)return;try{const token=await user.getIdTokenResult();if(token.claims.admin!==true){await signOut(auth);message("admin-login-message","This account is not authorised for administrator access.",true);return;}$("admin-user").textContent=user.email||"Authorised administrator";await loadApplications();}catch(error){await signOut(auth);message("admin-login-message","Administrator access could not be verified.",true);}});
-$("admin-refresh").addEventListener("click",loadApplications);
+$("admin-refresh").addEventListener("click",()=> $("admin-users-panel").hidden?loadApplications():loadUsers(false));
+$("admin-show-applications").addEventListener("click",loadApplications);
+$("admin-show-users").addEventListener("click",()=>{usersPageToken=null;loadUsers(false);});
+$("admin-users-more").addEventListener("click",()=>loadUsers(true));
 $("admin-list").addEventListener("change",event=>{
  const select=event.target.closest('.admin-update-form select[name="status"]');if(!select)return;
  const card=select.closest(".admin-application"),requestForm=card.querySelector(".request-info-form");
