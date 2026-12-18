@@ -3,8 +3,157 @@ const { configureServices, response, allowedOrigin, requireApplicant, methodGuar
 const { sendBrandedEmail } = require("./email-template");
 
 const clean = (value, max = 3000) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const validEmail = value => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
 
-async function notifyEmail(to, subject, text, reference = "") {
-  return sendBrandedEmail(to, subject, { title: subject, message: text, reference, buttonLabel: "View application dashboard" });
+async function notifyEmail(to, subject, text, reference = "", buttonUrl = "https://christmas-circle.netlify.app/#account") {
+  if (!to) return false;
+  return sendBrandedEmail(to, subject, {
+    title: subject,
+    message: text,
+    reference,
+    buttonUrl,
+    buttonLabel: "View application dashboard"
+  });
 }
+
+exports.handler = async event => {
+  const origin = allowedOrigin(event);
+  const guard = methodGuard(event, origin);
+  if (guard) return guard;
+
+  if (process.env.APPLICATIONS_ENABLED !== "true") {
+    return response(503, { error: "Applications are not open yet. Please check back soon." }, origin);
+  }
+
+  try {
+    const user = await requireApplicant(event);
+    const body = JSON.parse(event.body || "{}");
+
+    if (body.adultConfirmed !== true) {
+      return response(400, { error: "You must confirm that you are at least 18 years old to apply." }, origin);
+    }
+    if (body.privacyAccepted !== true || body.mediaPermissionConfirmed !== true) {
+      return response(400, { error: "Please accept the privacy notice and confirm the photograph permissions before submitting." }, origin);
+    }
+
+    const applicantEmail = clean(body.email, 254).toLowerCase();
+    if (!validEmail(applicantEmail) || applicantEmail !== String(user.email || "").toLowerCase()) {
+      return response(400, { error: "The application email must match your verified sign-in email." }, origin);
+    }
+
+    const applicant = {
+      name: clean(body.name, 160),
+      email: applicantEmail,
+      country: clean(body.country, 100),
+      whatsapp: clean(body.whatsapp, 40),
+      city: clean(body.city, 120),
+      contact: clean(body.contact, 500),
+      since: clean(body.since, 200),
+      howBecameFriends: clean(body.howBecameFriends, 2000),
+      howStayInTouch: clean(body.howStayInTouch, 2000),
+      memorableExperience: clean(body.memorableExperience, 3000),
+      whyConsider: clean(body.whyConsider, 3000),
+      memoriesDescription: clean(body.memoriesDescription, 3000),
+      giftWish: clean(body.giftWish, 1000),
+      giftReason: clean(body.giftReason, 2000),
+      tripPreferences: clean(body.tripPreferences, 1500),
+      payoutPreference: clean(body.payoutPreference, 300),
+      dateVaultAwareness: clean(body.dateVaultAwareness, 300),
+      dateVaultDiscovery: clean(body.dateVaultDiscovery, 500),
+      dateVaultMembership: clean(body.dateVaultMembership, 300)
+    };
+
+    if (!applicant.name || !applicant.country || !applicant.whatsapp || !applicant.city) {
+      return response(400, { error: "Please complete your name, country, WhatsApp number and city." }, origin);
+    }
+
+    const media = Array.isArray(body.media) ? body.media : [];
+    const requiredPhotos = media.filter(item => item && item.purpose === "required-photo" && item.resourceType === "image");
+    if (requiredPhotos.length < 3 || requiredPhotos.length > 12 || media.length > 20) {
+      return response(400, { error: "Please provide between three and twelve required photographs, with no more than twenty files in total." }, origin);
+    }
+
+    const { admin, cloudinary } = configureServices();
+    const verifiedMedia = [];
+    for (const item of media) {
+      if (!item || !["image", "video"].includes(item.resourceType) ||
+          !["required-photo", "optional"].includes(item.purpose) ||
+          typeof item.publicId !== "string" ||
+          !item.publicId.startsWith("christmas-circle/" + user.uid + "/")) {
+        return response(400, { error: "An uploaded file is invalid or does not belong to this account." }, origin);
+      }
+      if (item.purpose === "required-photo" && item.resourceType !== "image") {
+        return response(400, { error: "Required photographs must be images." }, origin);
+      }
+      const asset = await cloudinary.api.resource(item.publicId, {
+        resource_type: item.resourceType,
+        type: "authenticated"
+      });
+      const maxBytes = item.resourceType === "video" ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+      const formats = item.resourceType === "video"
+        ? ["mp4", "mov", "webm"]
+        : ["jpg", "jpeg", "png", "webp"];
+      if (asset.public_id !== item.publicId ||
+          asset.resource_type !== item.resourceType ||
+          asset.bytes > maxBytes ||
+          !formats.includes(String(asset.format || "").toLowerCase())) {
+        return response(400, { error: "An uploaded file failed security validation. Please upload it again." }, origin);
+      }
+      verifiedMedia.push({
+        publicId: asset.public_id,
+        resourceType: item.resourceType,
+        format: String(asset.format).toLowerCase(),
+        bytes: asset.bytes,
+        purpose: item.purpose
+      });
+    }
+
+    const db = admin.firestore();
+    const applicationRef = db.collection("applications").doc(user.uid);
+    const reference = "CC-" + crypto.randomBytes(5).toString("hex").toUpperCase();
+    const submitted = await db.runTransaction(async transaction => {
+      const existing = await transaction.get(applicationRef);
+      if (existing.exists) return false;
+      transaction.create(applicationRef, {
+        applicantUid: user.uid,
+        applicant,
+        reference,
+        status: "submitted",
+        timeline: [{
+          title: "Application submitted",
+          message: "Your application has been received and is awaiting review.",
+          dateLabel: new Date().toISOString()
+        }],
+        latestUpdate: "Your application has been received and is awaiting review.",
+        media: verifiedMedia,
+        submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return true;
+    });
+
+    if (!submitted) {
+      return response(409, { error: "An application is already on file for this account. Please sign in to view its progress." }, origin);
+    }
+
+    try {
+      await Promise.all([
+        notifyEmail(applicantEmail, "Your Christmas Circle application has been received",
+          "Thank you for applying. Your application has been received successfully. Sign in to your account to follow its progress.", reference),
+        notifyEmail(process.env.ADMIN_NOTIFICATION_EMAIL || "", "A new Christmas Circle application has been received",
+          "A new application is ready for review. Sign in to the private administrator area to review it.",
+          reference, "https://christmas-circle.netlify.app/admin.html")
+      ]);
+    } catch (emailError) {
+      console.error("Application notification could not be sent:", emailError.message);
+    }
+
+    return response(201, { success: true, reference }, origin);
+  } catch (error) {
+    console.error("Application submission error:", error.message);
+    return response(error.statusCode || 500, {
+      error: error.statusCode ? error.message : "Your application could not be submitted. Please try again."
+    }, origin);
+  }
+};
