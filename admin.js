@@ -60,10 +60,10 @@ async function loadApplications(){message("admin-message","Loading applicationsâ
 let usersPageToken=null;
 function renderUsers(users,append=false){
  const host=$("admin-users-list");
- const rows=(users||[]).map(user=>"<article class=\\"admin-user-row\\"><div><b>"+safe(user.name||"Name not provided")+"</b><span>"+safe(user.email||"Email unavailable")+"</span></div><div><small>Joined: "+safe(user.createdAt||"Unavailable")+"</small><small>"+(user.emailVerified?"Email verified":"Email not verified")+"</small></div></article>").join("");
+ const rows=(users||[]).map(user=>`<article class="admin-user-row"><div><b>${safe(user.name||"Name not provided")}</b><span>${safe(user.email||"Email unavailable")}</span></div><div><small>Joined: ${safe(user.createdAt||"Unavailable")}</small><small>${user.emailVerified?"Email verified":"Email not verified"}</small></div></article>`).join("");
  if(!append)host.innerHTML="";
  if(rows)host.insertAdjacentHTML("beforeend",rows);
- if(!append&&!rows)host.innerHTML="<div class=\\"empty-state\\">No registered accounts found.</div>";
+ if(!append&&!rows)host.innerHTML='<div class="empty-state">No registered accounts found.</div>';
 }
 async function loadUsers(append=false){
  message("admin-message","Loading registered accountsâ€¦");
