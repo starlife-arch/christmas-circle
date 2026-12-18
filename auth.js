@@ -69,7 +69,7 @@ authForm.addEventListener("submit",async event=>{
  submitButton.disabled=true;
  try{
   if(mode==="signup"){
-   const fullName=nameInput.value.trim().replace(/\\s+/g," ");
+   const fullName=nameInput.value.trim().replace(/\s+/g," ");
    if(fullName.length<2) throw new Error("Please enter your full name.");
    if(password!==confirmInput.value) throw new Error("Your passwords do not match.");
    if(!adultInput.checked) throw new Error("This campaign is for adults aged 18 and over.");
