@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -7,6 +7,8 @@ const message = (id, text, error=false) => { const el=document.getElementById(id
 const authPanel=document.getElementById("auth-panel");
 const dashboardPanel=document.getElementById("dashboard-panel");
 const authForm=document.getElementById("auth-form");
+const nameWrap=document.getElementById("auth-name-wrap");
+const nameInput=document.getElementById("auth-name");
 const emailInput=document.getElementById("auth-email");
 const passwordInput=document.getElementById("auth-password");
 const confirmWrap=document.getElementById("confirm-password-wrap");
@@ -22,6 +24,8 @@ let auth,db,unsubscribeApplications=null;
 function setMode(next){
  mode=next;
  modeButtons.forEach(button=>button.classList.toggle("active",button.dataset.authMode===mode));
+ nameWrap.hidden=mode!=="signup";
+ nameInput.required=mode==="signup";
  confirmWrap.hidden=mode!=="signup";
  adultWrap.hidden=mode!=="signup";
  confirmInput.required=mode==="signup";
@@ -32,6 +36,19 @@ function setMode(next){
  message("auth-message","");
 }
 modeButtons.forEach(button=>button.addEventListener("click",()=>setMode(button.dataset.authMode)));
+
+document.querySelectorAll("[data-password-toggle]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  const input=document.getElementById(button.dataset.passwordToggle);
+  if(!input)return;
+  const reveal=input.type==="password";
+  input.type=reveal?"text":"password";
+  button.textContent=reveal?"Hide":"Show";
+  button.setAttribute("aria-label",reveal?"Hide password":"Show password");
+  button.setAttribute("aria-pressed",String(reveal));
+ });
+});
+
 function friendlyError(error){
  const known={
  "auth/email-already-in-use":"An account already exists for this email. Please sign in.",
@@ -52,9 +69,12 @@ authForm.addEventListener("submit",async event=>{
  submitButton.disabled=true;
  try{
   if(mode==="signup"){
+   const fullName=nameInput.value.trim().replace(/\\s+/g," ");
+   if(fullName.length<2) throw new Error("Please enter your full name.");
    if(password!==confirmInput.value) throw new Error("Your passwords do not match.");
    if(!adultInput.checked) throw new Error("This campaign is for adults aged 18 and over.");
    const credential=await createUserWithEmailAndPassword(auth,email,password);
+   await updateProfile(credential.user,{displayName:fullName});
    await sendEmailVerification(credential.user);
    try {
     const token = await credential.user.getIdToken();
@@ -65,7 +85,7 @@ authForm.addEventListener("submit",async event=>{
    await signInWithEmailAndPassword(auth,email,password);
    message("auth-message","Signed in successfully.");
   }
- }catch(error){message("auth-message",error.message.startsWith("Your passwords")||error.message.startsWith("This campaign")?error.message:friendlyError(error),true);}
+ }catch(error){message("auth-message",["Your passwords","This campaign","Please enter your full name"].some(prefix=>error.message.startsWith(prefix))?error.message:friendlyError(error),true);}
  finally{submitButton.disabled=false;}
 });
 resetButton.addEventListener("click",async()=>{
