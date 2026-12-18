@@ -60,10 +60,12 @@ async function loadApplications(){message("admin-message","Loading applicationsâ
 let usersPageToken=null;
 function renderUsers(users,append=false){
  const host=$("admin-users-list");
- const rows=(users||[]).map(user=>`<article class="admin-user-row"><div><b>${safe(user.name||"Name not provided")}</b><span>${safe(user.email||"Email unavailable")}</span></div><div><small>Joined: ${safe(user.createdAt||"Unavailable")}</small><small>${user.emailVerified?"Email verified":"Email not verified"}</small></div></article>`).join("");
  if(!append)host.innerHTML="";
- if(rows)host.insertAdjacentHTML("beforeend",rows);
- if(!append&&!rows)host.innerHTML='<div class="empty-state">No registered accounts found.</div>';
+ if(!append&&!(users||[]).length){host.innerHTML='<div class="empty-state">No registered accounts found.</div>';return;}
+ let table=host.querySelector("table");
+ if(!table){host.innerHTML='<div class="admin-users-table-wrap"><table class="admin-users-table"><thead><tr><th>#</th><th>Name</th><th>Email address</th><th>Joined</th><th>Verification</th></tr></thead><tbody></tbody></table></div>';table=host.querySelector("table");}
+ const body=table.querySelector("tbody"),start=body.rows.length;
+ (users||[]).forEach((user,index)=>{const row=document.createElement("tr");row.innerHTML=`<td>${start+index+1}</td><td>${safe(user.name||"Name not provided")}</td><td class="admin-user-email">${safe(user.email||"Email unavailable")}</td><td>${safe(user.createdAt||"Unavailable")}</td><td><span class="admin-verification ${user.emailVerified?"is-verified":"is-unverified"}">${user.emailVerified?"Verified":"Not verified"}</span></td>`;body.appendChild(row);});
 }
 async function loadUsers(append=false){
  message("admin-message","Loading registered accountsâ€¦");
