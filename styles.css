@@ -86,3 +86,20 @@
 .admin-message-thread p{font-size:10px;line-height:1.6;border-bottom:1px solid var(--line);padding-bottom:8px}
 .admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
 @media(max-width:650px){.communication-panel,.admin-communications{padding:13px}.admin-toolbar>div:last-child{display:flex;gap:6px;flex-wrap:wrap}}
+
+
+/* Public About Dave Mani section */
+.dave-about{background:#073b2e;color:#fff;padding:78px 0}
+.dave-about-layout{display:grid;grid-template-columns:1.15fr .85fr;gap:64px;align-items:start}
+.dave-about-copy h2{font:500 clamp(36px,4.5vw,52px)/1.15 var(--serif);color:#fff;margin:18px 0}
+.dave-about-copy h2 em{color:#d6bb7e}
+.dave-about-copy p{font-size:12px;line-height:1.9;color:#d7e0d8;max-width:620px}
+.dave-about-copy .gold{margin-top:16px}
+.dave-about-links{padding:24px;background:#124d3b;border:1px solid #527260}
+.dave-about-links>a{display:block;padding:13px 2px;border-bottom:1px solid #527260;color:#fff;text-decoration:none}
+.dave-about-links>a:last-child{border-bottom:0}
+.dave-about-links>a span,.dave-about-links>a small{display:block}
+.dave-about-links>a span{font:500 16px var(--serif);color:#f2e6c8}
+.dave-about-links>a small{font-size:9px;color:#d0ddd4;margin-top:4px}
+.dave-about-links>a:hover span{text-decoration:underline}
+@media(max-width:700px){.dave-about{padding:58px 0}.dave-about-layout{grid-template-columns:1fr;gap:28px}.dave-about-links{padding:18px}}
