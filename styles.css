@@ -103,3 +103,10 @@
 .dave-about-links>a small{font-size:9px;color:#d0ddd4;margin-top:4px}
 .dave-about-links>a:hover span{text-decoration:underline}
 @media(max-width:700px){.dave-about{padding:58px 0}.dave-about-layout{grid-template-columns:1fr;gap:28px}.dave-about-links{padding:18px}}
+
+/* Account signup name and accessible password visibility controls */
+.auth-password-row{display:flex;align-items:stretch;gap:8px}
+.auth-password-row input{flex:1;min-width:0}
+.password-toggle{flex:0 0 auto;min-width:58px;padding:0 12px;border:1px solid #dfe3d9;background:#f7f8f3;color:#315544;font:600 10px var(--sans);cursor:pointer}
+.password-toggle:hover,.password-toggle:focus-visible{border-color:var(--gold);outline:2px solid #d8b66c55;outline-offset:1px}
+#auth-name-wrap[hidden]{display:none}
