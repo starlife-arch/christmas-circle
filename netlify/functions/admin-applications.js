@@ -28,6 +28,18 @@ exports.handler = async event => {
     const { admin, cloudinary } = configureServices();
     const db = admin.firestore();
 
+    if (body.action === "users") {
+      const pageToken = clean(body.pageToken, 2048) || undefined;
+      const page = await admin.auth().listUsers(1000, pageToken);
+      const users = page.users.map(account => ({
+        name: account.displayName || "",
+        email: account.email || "",
+        emailVerified: account.emailVerified === true,
+        createdAt: account.metadata?.creationTime || ""
+      }));
+      return response(200, { users, nextPageToken: page.pageToken || null }, origin);
+    }
+
     if (body.action === "list") {
       const snapshot = await db.collection("applications").orderBy("submittedAt", "desc").limit(100).get();
       const applications = snapshot.docs.map(doc => {
