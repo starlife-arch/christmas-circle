@@ -98,7 +98,7 @@ exports.handler = async event => {
 
     if (body.action === "request_info") {
       const message = clean(body.message, 1500);
-      const fields = Array.isArray(body.fields) ? body.fields.slice(0, 10).map((field, index) => ({
+      const fields = Array.isArray(body.fields) ? body.fields.slice(0, 20).map((field, index) => ({
         id: "field_" + index,
         label: clean(field?.label, 120),
         required: field?.required === true,
