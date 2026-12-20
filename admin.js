@@ -50,7 +50,7 @@ function requestedFields(form){
  fields.push(...custom);
  if(form.elements.requestPhoto.checked)fields.push({label:"Upload a photo",required:true,type:"file",mediaType:"image"});
  if(form.elements.requestVideo.checked)fields.push({label:"Upload a video",required:true,type:"file",mediaType:"video"});
- return fields.slice(0,10);
+ return fields.slice(0,20);
 }
 async function loadThread(card){
  const host=card.querySelector("[data-admin-thread]");
