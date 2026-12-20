@@ -163,9 +163,18 @@ exports.handler = async event => {
         timeline: admin.firestore.FieldValue.arrayUnion({ title: hasOriginalAnswers ? "Application resubmitted" : "Additional information received", message, dateLabel: new Date().toISOString() }),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       };
+      if (hasOriginalAnswers) updates.resubmittedAt = admin.firestore.FieldValue.serverTimestamp();
       for (const [path, value] of Object.entries(applicantUpdates)) updates[path] = value;
       if (verifiedMedia.length) updates.media = admin.firestore.FieldValue.arrayUnion(...verifiedMedia);
-      await ref.update(updates);
+      let accepted = false;
+      await db.runTransaction(async transaction => {
+        const latest = await transaction.get(ref);
+        const current = latest.data() || {};
+        if (!latest.exists || current.status !== "more_information_required" || current.requestedInfo?.response) return;
+        transaction.update(ref, updates);
+        accepted = true;
+      });
+      if (!accepted) return response(409, { error: "This information request has already been completed or is no longer open." }, origin);
       await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", hasOriginalAnswers ? "A Christmas Circle application was resubmitted" : "Additional information submitted", "An applicant has submitted the requested information. Sign in to the private administrator area to review it.", "https://christmas-circle.netlify.app/admin.html");
       return response(200, { success: true }, origin);
     }
