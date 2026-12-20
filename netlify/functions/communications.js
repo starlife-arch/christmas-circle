@@ -151,7 +151,6 @@ exports.handler = async event => {
       for (const field of (request.fields || []).filter(field => field.type === "file" && field.required)) {
         if (!verifiedMedia.some(item => item.fieldId === field.id && item.resourceType === field.mediaType)) return response(400, { error: "Please upload the requested " + field.mediaType + " for: " + field.label }, origin);
       }
-      const message = "The requested additional information has been submitted.";
       const hasOriginalAnswers = Object.keys(applicantUpdates).length > 0;
       const nextStatus = hasOriginalAnswers ? "submitted" : "information_received";
       const message = hasOriginalAnswers
