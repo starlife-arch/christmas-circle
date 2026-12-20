@@ -65,8 +65,29 @@ exports.handler = async event => {
       dateVaultMembership: clean(body.dateVaultMembership, 10000)
     };
 
-    if (!applicant.name || !applicant.country || !applicant.whatsapp || !applicant.city) {
-      return response(400, { error: "Please complete your name, country, WhatsApp number and city." }, origin);
+    const requiredAnswers = [
+      ["Full legal names", applicant.name],
+      ["Country of residence", applicant.country],
+      ["WhatsApp number", applicant.whatsapp],
+      ["City or town", applicant.city],
+      ["Preferred contact method", applicant.contact],
+      ["When and where the friendship began", applicant.since],
+      ["How they became friends", applicant.howBecameFriends],
+      ["How they stay in touch", applicant.howStayInTouch],
+      ["Most memorable experience", applicant.memorableExperience],
+      ["Why the friendship should be considered", applicant.whyConsider],
+      ["Description of memories", applicant.memoriesDescription],
+      ["Gift choice", applicant.giftWish],
+      ["Details about the Christmas wish", applicant.giftReason],
+      ["Travel preferences", applicant.tripPreferences],
+      ["Preferred payout channel", applicant.payoutPreference],
+      ["DateVault awareness response", applicant.dateVaultAwareness],
+      ["DateVault discovery response", applicant.dateVaultDiscovery],
+      ["DateVault membership response", applicant.dateVaultMembership]
+    ];
+    const missingAnswer = requiredAnswers.find(([, value]) => !value || !value.trim());
+    if (missingAnswer) {
+      return response(400, { error: "Please complete every application question. Missing: " + missingAnswer[0] + "." }, origin);
     }
 
     const media = Array.isArray(body.media) ? body.media : [];
