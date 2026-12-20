@@ -104,9 +104,9 @@ $("admin-list").addEventListener("submit",async event=>{
    const status=form.elements.status.value;
    if(status==="more_information_required"){
     const requestForm=card.querySelector(".request-info-form");
-    if(!requestForm||(!requestForm.elements.fields.value.trim()&&!requestForm.elements.requestPhoto.checked&&!requestForm.elements.requestVideo.checked)||!requestForm.elements.message.value.trim())throw new Error("Complete the request explanation and add written information or select a media upload.");
+    if(!requestForm||(!requestForm.elements.fields.value.trim()&&!requestForm.elements.requestPhoto.checked&&!requestForm.elements.requestVideo.checked&&!card.querySelector(".missing-answer-checkbox:checked"))||!requestForm.elements.message.value.trim())throw new Error("Complete the request explanation and add written information or select a media upload.");
     const fields=requestedFields(requestForm);
-    if(!fields.length)throw new Error("Add written information or select Photo upload / Video upload.");
+    if(!fields.length)throw new Error("Select at least one unanswered question or add a requested detail/upload.");
     await communications("request_info",{id:card.dataset.appId,message:requestForm.elements.message.value,fields});
    }else{await api("update",{id:card.dataset.appId,status,message:form.elements.message.value});}
   }
