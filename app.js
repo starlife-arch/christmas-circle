@@ -27,6 +27,11 @@
   if(!response.ok)throw new Error("An upload failed. Please check the file and try again.");
   return {publicId:result.public_id,resourceType,purpose};
  }
+ function celebrateSubmission(){
+  const layer=document.createElement("div");layer.className="christmas-celebration";layer.setAttribute("role","status");layer.setAttribute("aria-label","Christmas celebration");
+  layer.innerHTML="<div class=\"christmas-celebration-card\"><span aria-hidden=\"true\">✦ ❄ ✧</span><strong>Application received!</strong><small>Wishing you a little Christmas magic.</small></div>";
+  document.body.appendChild(layer);requestAnimationFrame(()=>layer.classList.add("is-visible"));setTimeout(()=>{layer.classList.remove("is-visible");setTimeout(()=>layer.remove(),500);},4200);
+ }
  async function submitApplication(){
   const bridge=window.christmasCircleAuth,user=bridge?.getCurrentUser?.();
   if(!user){setMessage("Please create an account or sign in before submitting.",true);document.getElementById("account")?.scrollIntoView({behavior:"smooth"});return;}
@@ -61,6 +66,7 @@
    const result=await response.json();
    if(!response.ok)throw new Error(result.error||"Your application could not be submitted.");
    setMessage("Application submitted successfully. Your reference is "+result.reference+". Your dashboard will show its progress.");
+   celebrateSubmission();
    form.reset();show(0);document.getElementById("account")?.scrollIntoView({behavior:"smooth"});
    window.dispatchEvent(new CustomEvent("christmas-circle-application-submitted"));
   }catch(error){setMessage(error.message||"We could not submit your application. Please try again.",true);}

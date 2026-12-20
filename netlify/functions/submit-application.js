@@ -50,19 +50,19 @@ exports.handler = async event => {
       whatsapp: clean(body.whatsapp, 40),
       city: clean(body.city, 120),
       contact: clean(body.contact, 500),
-      since: clean(body.since, 200),
-      howBecameFriends: clean(body.howBecameFriends, 2000),
-      howStayInTouch: clean(body.howStayInTouch, 2000),
-      memorableExperience: clean(body.memorableExperience, 3000),
-      whyConsider: clean(body.whyConsider, 3000),
-      memoriesDescription: clean(body.memoriesDescription, 3000),
-      giftWish: clean(body.giftWish, 1000),
-      giftReason: clean(body.giftReason, 2000),
-      tripPreferences: clean(body.tripPreferences, 1500),
+      since: clean(body.since, 10000),
+      howBecameFriends: clean(body.howBecameFriends, 10000),
+      howStayInTouch: clean(body.howStayInTouch, 10000),
+      memorableExperience: clean(body.memorableExperience, 10000),
+      whyConsider: clean(body.whyConsider, 10000),
+      memoriesDescription: clean(body.memoriesDescription, 10000),
+      giftWish: clean(body.giftWish, 10000),
+      giftReason: clean(body.giftReason, 10000),
+      tripPreferences: clean(body.tripPreferences, 10000),
       payoutPreference: clean(body.payoutPreference, 300),
-      dateVaultAwareness: clean(body.dateVaultAwareness, 300),
-      dateVaultDiscovery: clean(body.dateVaultDiscovery, 500),
-      dateVaultMembership: clean(body.dateVaultMembership, 300)
+      dateVaultAwareness: clean(body.dateVaultAwareness, 10000),
+      dateVaultDiscovery: clean(body.dateVaultDiscovery, 10000),
+      dateVaultMembership: clean(body.dateVaultMembership, 10000)
     };
 
     if (!applicant.name || !applicant.country || !applicant.whatsapp || !applicant.city) {
