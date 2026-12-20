@@ -98,10 +98,11 @@ exports.handler = async event => {
 
     if (body.action === "request_info") {
       const message = clean(body.message, 1500);
-      const fields = Array.isArray(body.fields) ? body.fields.slice(0, 10).map((field, index) => ({
+      const fields = Array.isArray(body.fields) ? body.fields.slice(0, 20).map((field, index) => ({
         id: "field_" + index,
         label: clean(field?.label, 120),
         required: field?.required === true,
+        sourceKey: ["name","country","whatsapp","city","contact","since","howBecameFriends","howStayInTouch","memorableExperience","whyConsider","memoriesDescription","giftWish","giftReason","tripPreferences","payoutPreference","dateVaultAwareness","dateVaultDiscovery","dateVaultMembership"].includes(field?.sourceKey) ? field.sourceKey : "",
         type: ["text", "textarea", "file"].includes(field?.type) ? field.type : "text", mediaType: field?.mediaType === "video" ? "video" : "image"
       })).filter(field => field.label) : [];
       if (!message || !fields.length) return response(400, { error: "Provide an explanation and at least one requested detail." }, origin);
@@ -122,12 +123,14 @@ exports.handler = async event => {
       if (!request || data.status !== "more_information_required" || request.response) return response(409, { error: "There is no open information request for this application." }, origin);
       const cleanAnswers = {};
       const answerLabels = {};
+      const applicantUpdates = {};
       for (const field of (request.fields || [])) {
         if (field.type === "file") continue;
-        const answer = clean(answers[field.id], 2000);
+        const answer = clean(answers[field.id], field.sourceKey ? 10000 : 2000);
         if (field.required && !answer) return response(400, { error: "Please complete: " + field.label }, origin);
         cleanAnswers[field.id] = answer;
         answerLabels[field.id] = field.label;
+        if (field.sourceKey) applicantUpdates["applicant." + field.sourceKey] = answer;
       }
       const media = Array.isArray(body.media) ? body.media : [];
       if (media.length > 10) return response(400, { error: "Please upload no more than 10 additional files per request." }, origin);
@@ -148,17 +151,31 @@ exports.handler = async event => {
       for (const field of (request.fields || []).filter(field => field.type === "file" && field.required)) {
         if (!verifiedMedia.some(item => item.fieldId === field.id && item.resourceType === field.mediaType)) return response(400, { error: "Please upload the requested " + field.mediaType + " for: " + field.label }, origin);
       }
-      const message = "The requested additional information has been submitted.";
+      const hasOriginalAnswers = Object.keys(applicantUpdates).length > 0;
+      const nextStatus = hasOriginalAnswers ? "submitted" : "information_received";
+      const message = hasOriginalAnswers
+        ? "The requested application answers have been completed and the application has been resubmitted."
+        : "The requested additional information has been submitted.";
       const updates = {
-        status: "information_received",
+        status: nextStatus,
         "requestedInfo.response": { answers: cleanAnswers, answerLabels, media: verifiedMedia, submittedAt: admin.firestore.FieldValue.serverTimestamp() },
         latestUpdate: message,
-        timeline: admin.firestore.FieldValue.arrayUnion({ title: "Additional information received", message, dateLabel: new Date().toISOString() }),
+        timeline: admin.firestore.FieldValue.arrayUnion({ title: hasOriginalAnswers ? "Application resubmitted" : "Additional information received", message, dateLabel: new Date().toISOString() }),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       };
+      if (hasOriginalAnswers) updates.resubmittedAt = admin.firestore.FieldValue.serverTimestamp();
+      for (const [path, value] of Object.entries(applicantUpdates)) updates[path] = value;
       if (verifiedMedia.length) updates.media = admin.firestore.FieldValue.arrayUnion(...verifiedMedia);
-      await ref.update(updates);
-      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", "Additional information submitted", "An applicant has submitted the requested information. Sign in to the private administrator area to review it.", "https://christmas-circle.netlify.app/admin.html");
+      let accepted = false;
+      await db.runTransaction(async transaction => {
+        const latest = await transaction.get(ref);
+        const current = latest.data() || {};
+        if (!latest.exists || current.status !== "more_information_required" || current.requestedInfo?.response) return;
+        transaction.update(ref, updates);
+        accepted = true;
+      });
+      if (!accepted) return response(409, { error: "This information request has already been completed or is no longer open." }, origin);
+      await notify(process.env.ADMIN_NOTIFICATION_EMAIL || "", hasOriginalAnswers ? "A Christmas Circle application was resubmitted" : "Additional information submitted", "An applicant has submitted the requested information. Sign in to the private administrator area to review it.", "https://christmas-circle.netlify.app/admin.html");
       return response(200, { success: true }, origin);
     }
 
