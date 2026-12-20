@@ -25,6 +25,9 @@ function render(applications) {
  if(!applications.length){host.innerHTML="<div class=\"empty-state\"><b>No applications yet.</b><p>New applications will appear here after the campaign is securely opened.</p></div>";return;}
  host.innerHTML=applications.map(app=>{
   const a=app.applicant||{};
+  const originalQuestions=[["name","Full legal names"],["country","Country of residence"],["whatsapp","WhatsApp number"],["city","City or town"],["contact","Preferred contact method"],["since","When and where the friendship began"],["howBecameFriends","How they became friends"],["howStayInTouch","How they stay in touch"],["memorableExperience","Most memorable experience together"],["whyConsider","Why this friendship should be considered"],["memoriesDescription","Description of uploaded memories"],["giftWish","Requested gift"],["giftReason","Why this gift matters"],["tripPreferences","Travel preferences"],["payoutPreference","Preferred payout channel"],["dateVaultAwareness","Have they heard of DateVault?"],["dateVaultDiscovery","How they heard about DateVault"],["dateVaultMembership","DateVault membership"]];
+  const missingOriginal=originalQuestions.filter(([key])=>!String(a[key]??"").trim());
+  const missingChoices=missingOriginal.length?'<fieldset class="missing-answer-picker"><legend>Unanswered application questions</legend>'+missingOriginal.map(([key,label])=>'<label><input type="checkbox" class="missing-answer-checkbox" data-source-key="'+key+'" data-label="'+safe(label)+'" checked> '+safe(label)+'</label>').join('')+'</fieldset>':'<p class="auth-message">No unanswered original questions were found.</p>';
   const media=(app.media||[]).map((item,index)=>"<button class=\"media-view\" type=\"button\" data-media-id=\""+safe(app.id)+"\" data-media-index=\""+index+"\">View "+(item.resourceType==="video"?"video":"photo")+" "+(index+1)+"</button>").join(" ");
   const options=[...new Set([app.status,...statuses])].map(status=>"<option value=\""+status+"\" "+(app.status===status?"selected":"")+">"+(labels[status]||status)+"</option>").join("");
   const history=(app.timeline||[]).map(item=>"<li><b>"+safe(item.title)+"</b><span>"+safe(item.message)+"</span><small>"+safe(item.dateLabel)+(item.actor?" · "+safe(item.actor):"")+"</small></li>").join("");
@@ -42,7 +45,9 @@ function render(applications) {
  }).join("");
 }
 function requestedFields(form){
- const fields=form.elements.fields.value.split(String.fromCharCode(10)).map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});
+ const fields=[...form.closest(".admin-application").querySelectorAll(".missing-answer-checkbox:checked")].map(input=>({label:input.dataset.label,sourceKey:input.dataset.sourceKey,required:true,type:"textarea"}));
+ const custom=form.elements.fields.value.split(String.fromCharCode(10)).map(value=>value.trim()).filter(Boolean).map(line=>{const match=line.match(/^(Photo|Video):\\s*(.+)$/i);return match?{label:match[2],required:true,type:"file",mediaType:match[1].toLowerCase()==="video"?"video":"image"}:{label:line,required:true,type:"textarea"};});
+ fields.push(...custom);
  if(form.elements.requestPhoto.checked)fields.push({label:"Upload a photo",required:true,type:"file",mediaType:"image"});
  if(form.elements.requestVideo.checked)fields.push({label:"Upload a video",required:true,type:"file",mediaType:"video"});
  return fields.slice(0,10);
